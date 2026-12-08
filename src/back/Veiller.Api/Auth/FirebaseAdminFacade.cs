@@ -34,6 +34,18 @@ public sealed class FirebaseAdminFacade(FirebaseAuth auth) : IFirebaseAdmin
         }
     }
 
+    public async Task<FirebaseUser> GetUserByEmailAsync(string email, CancellationToken ct)
+    {
+        try
+        {
+            return ToUser(await auth.GetUserByEmailAsync(email, ct));
+        }
+        catch (FirebaseAuthException ex) when (ex.AuthErrorCode == AuthErrorCode.UserNotFound)
+        {
+            throw new UserNotFoundException(ex.Message);
+        }
+    }
+
     public Task SetCustomClaimsAsync(string uid, IReadOnlyDictionary<string, object> claims, CancellationToken ct) =>
         auth.SetCustomUserClaimsAsync(uid, new Dictionary<string, object>(claims), ct);
 

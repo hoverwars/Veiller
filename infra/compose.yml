@@ -20,6 +20,8 @@ services:
       - "8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      # Demo accounts and data, see docs/dev/demo_data.md. Development server only.
+      Seed__Enabled: "true"
       Firebase__ProjectId: ${FIREBASE_PROJECT_ID}
       Firebase__WebApiKey: ${FIREBASE_WEB_API_KEY}
       ConnectionStrings__Veiller: Host=postgres;Database=veiller;Username=veiller;Password=${POSTGRES_PASSWORD}

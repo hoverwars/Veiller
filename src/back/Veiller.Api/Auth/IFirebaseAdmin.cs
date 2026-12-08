@@ -20,6 +20,9 @@ public interface IFirebaseAdmin
     /// <exception cref="UserNotFoundException">No user with this uid.</exception>
     Task<FirebaseUser> GetUserAsync(string uid, CancellationToken ct);
 
+    /// <exception cref="UserNotFoundException">No user with this email.</exception>
+    Task<FirebaseUser> GetUserByEmailAsync(string email, CancellationToken ct);
+
     Task SetCustomClaimsAsync(string uid, IReadOnlyDictionary<string, object> claims, CancellationToken ct);
 
     Task UpdateDisplayNameAsync(string uid, string displayName, CancellationToken ct);

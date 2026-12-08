@@ -21,6 +21,11 @@ public sealed class FakeFirebaseAdmin : IFirebaseAdmin
             ? Task.FromResult(user)
             : throw new UserNotFoundException(uid);
 
+    public Task<FirebaseUser> GetUserByEmailAsync(string email, CancellationToken ct) =>
+        Users.Values.FirstOrDefault(u => u.Email == email) is { } user
+            ? Task.FromResult(user)
+            : throw new UserNotFoundException(email);
+
     public Task SetCustomClaimsAsync(string uid, IReadOnlyDictionary<string, object> claims, CancellationToken ct)
     {
         Users[uid] = Users[uid] with { Claims = new Dictionary<string, object>(claims) };

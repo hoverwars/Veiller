@@ -7,6 +7,7 @@ using Veiller.Api.Circles;
 using Veiller.Api.Circles.Invitations;
 using Veiller.Api.Consents;
 using Veiller.Api.Data;
+using Veiller.Api.Demo;
 using Veiller.Api.Elder;
 using Veiller.Api.Health;
 using Veiller.Api.Patients;
@@ -30,6 +31,7 @@ builder.Services.AddFirebaseAuth(builder.Configuration);
 builder.Services.AddHealthSync();
 builder.Services.AddRetention();
 builder.Services.AddAlerts();
+builder.Services.AddDemoSeed(builder.Configuration);
 builder.Services.AddSingleton<IPurchaseVerifier, GooglePlayPurchaseVerifier>();
 builder.Services.AddRateLimiter(options =>
 {
