@@ -67,11 +67,15 @@ jobs:
           FIREBASE_WEB_API_KEY=${{ secrets.FIREBASE_WEB_API_KEY }}
           POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
           EOF
+          # A secret pasted with a UTF-8 BOM breaks the password: PostgreSQL ignores the BOM, Npgsql sends it.
+          sed -i 's/ï»¿//g' ./infra/.env
 
       - name: Generate Firebase service account file
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > ./infra/firebase-sa.json
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > ./infra/firebase-sa.json
+          sed -i 's/ï»¿//g' ./infra/firebase-sa.json
 
       - name: Create remote application directory
         uses: appleboy/ssh-action@v1.2.0
