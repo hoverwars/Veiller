@@ -2,7 +2,8 @@ name: Deploy
 
 on:
   push:
-    branches: ["dev", "feat/deploy_backend"]
+    # TEMP: remove feat/plug-backend before merging into dev.
+    branches: ["dev", "feat/plug-backend"]
     paths:
       - "src/back/**"
       - "infra/**"
@@ -103,4 +104,31 @@ jobs:
             chmod 600 .env firebase-sa.json
             printf '%s\n' '${{ secrets.CR_PASSWORD }}' | docker login --username '${{ secrets.CR_USER }}' --password-stdin '${{ vars.CR_URL }}'
             docker compose pull
+            docker compose up -d --wait postgres
+            # POSTGRES_PASSWORD only applies when the volume is created: realign it with the secret on every deploy.
+            docker compose exec -T postgres sh -s <<'REMOTE'
+            echo "ALTER USER veiller PASSWORD :'pw';" | psql -q -v ON_ERROR_STOP=1 -U veiller -d veiller -v pw="$POSTGRES_PASSWORD"
+            REMOTE
             docker compose up -d
+
+      - name: Health check
+        run: |
+          for attempt in $(seq 1 30); do
+            curl -fsS --max-time 5 "https://${{ vars.VEILLER_DOMAIN }}/api/health" && exit 0
+            sleep 3
+          done
+          echo "The API did not become healthy"
+          exit 1
+
+      - name: Show API errors
+        if: failure()
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ vars.VM_HOST }}
+          username: ${{ vars.VM_USER }}
+          key: ${{ secrets.VM_KEY }}
+          # The Actions logs of a public repository are public: only error lines, never the full log.
+          script: |
+            cd app
+            docker compose ps
+            docker compose logs api --tail 200 2>&1 | grep -E "Exception|fail:|crit:|SqlState|MessageText" | tail -20 || true
