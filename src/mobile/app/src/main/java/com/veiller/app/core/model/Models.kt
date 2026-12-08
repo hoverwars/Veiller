@@ -61,6 +61,9 @@ data class Circle(
     val caregivers: List<CircleMember> get() = members.filter { it.role != MemberRole.DATA_OWNER }
     val isFull: Boolean get() = caregivers.size >= plan.maxCaregivers
     val admin: CircleMember? get() = members.firstOrNull { it.role == MemberRole.ADMIN }
+
+    /** Solicitudes que debe resolver el titular: solo cuando nadie administra el círculo. */
+    val requestsForOwner: List<JoinRequest> get() = if (admin == null) pendingRequests else emptyList()
 }
 
 /** Lo que ve un cuidador al ingresar un código antes de pedir unirse. */

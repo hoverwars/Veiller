@@ -2,8 +2,7 @@ name: Deploy
 
 on:
   push:
-    # TEMP: remove feat/plug-backend before merging into dev.
-    branches: ["dev", "feat/plug-backend"]
+    branches: ["dev"]
     paths:
       - "src/back/**"
       - "infra/**"

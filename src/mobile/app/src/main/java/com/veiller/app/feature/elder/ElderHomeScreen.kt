@@ -49,6 +49,7 @@ import com.veiller.app.core.designsystem.component.VeillerScreen
 import com.veiller.app.core.designsystem.icon.VeillerIcons
 import com.veiller.app.core.designsystem.theme.VeillerColors
 import com.veiller.app.core.designsystem.theme.VeillerTheme
+import com.veiller.app.core.model.Circle
 import com.veiller.app.core.model.CircleMember
 import com.veiller.app.core.model.ElderHome
 import com.veiller.app.core.model.MemberRole
@@ -57,7 +58,9 @@ import com.veiller.app.core.ui.Format
 import com.veiller.app.core.ui.dial
 import com.veiller.app.core.ui.veillerViewModel
 import com.veiller.app.data.repository.AuthRepository
+import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.ElderRepository
+import com.veiller.app.feature.circle.JoinRequestCard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -69,18 +72,46 @@ data class ElderHomeUiState(
     val home: ElderHome? = null,
     val loggedOut: Boolean = false,
     val error: String? = null,
+    /** El círculo propio; null si aún no existe o no se pudo cargar. */
+    val circle: Circle? = null,
 )
 
-class ElderHomeViewModel(private val auth: AuthRepository, private val elder: ElderRepository) : ViewModel() {
+class ElderHomeViewModel(
+    private val auth: AuthRepository,
+    private val elder: ElderRepository,
+    private val circles: CircleRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow(ElderHomeUiState())
     val state: StateFlow<ElderHomeUiState> = _state
 
-    fun refresh() = viewModelScope.launch {
+    fun refresh() = viewModelScope.launch { load() }
+
+    fun approve(requestId: String) = review { circleId -> circles.approveRequest(circleId, requestId) }
+
+    fun reject(requestId: String) = review { circleId -> circles.rejectRequest(circleId, requestId) }
+
+    private fun review(action: suspend (circleId: String) -> Result<Unit>) = viewModelScope.launch {
+        val circleId = _state.value.circle?.id ?: return@launch
+        val result = action(circleId)
+        load()
+        result.onFailure { e -> _state.update { it.copy(error = e.message) } }
+    }
+
+    private suspend fun load() {
         val name = auth.session.first()?.user?.firstName.orEmpty()
         _state.update { it.copy(firstName = name, error = null) }
         elder.getHome()
             .onSuccess { home -> _state.update { it.copy(home = home) } }
             .onFailure { e -> _state.update { it.copy(error = e.message) } }
+        // Sin círculo (onboarding sin terminar) no hay solicitudes que mostrar.
+        circles.ownCircleId().onSuccess { id ->
+            circles.refreshCircle(id)
+                .onSuccess {
+                    val circle = circles.observeCircle(id).first()
+                    _state.update { it.copy(circle = circle) }
+                }
+                .onFailure { e -> _state.update { it.copy(error = e.message) } }
+        }
     }
 
     fun logout() = viewModelScope.launch {
@@ -92,7 +123,7 @@ class ElderHomeViewModel(private val auth: AuthRepository, private val elder: El
 /** C4 · Home del adulto mayor (sin el botón "Avisar a mis cuidadores"). */
 @Composable
 fun ElderHomeScreen(onOpenPermissions: () -> Unit, onLoggedOut: () -> Unit) {
-    val viewModel = veillerViewModel { c, _ -> ElderHomeViewModel(c.authRepository, c.elderRepository) }
+    val viewModel = veillerViewModel { c, _ -> ElderHomeViewModel(c.authRepository, c.elderRepository, c.circleRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) {
@@ -105,6 +136,8 @@ fun ElderHomeScreen(onOpenPermissions: () -> Unit, onLoggedOut: () -> Unit) {
         onCall = { context.dial(it) },
         onOpenPermissions = onOpenPermissions,
         onLogout = { viewModel.logout() },
+        onApprove = { viewModel.approve(it) },
+        onReject = { viewModel.reject(it) },
     )
 }
 
@@ -114,6 +147,8 @@ fun ElderHomeContent(
     onCall: (String) -> Unit,
     onOpenPermissions: () -> Unit,
     onLogout: () -> Unit,
+    onApprove: (String) -> Unit = {},
+    onReject: (String) -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     VeillerScreen(
@@ -136,6 +171,18 @@ fun ElderHomeContent(
         if (home == null) {
             if (state.error == null) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             return@VeillerScreen
+        }
+        state.circle?.let { circle ->
+            circle.requestsForOwner.forEach { request ->
+                JoinRequestCard(
+                    request = request,
+                    canApprove = true,
+                    onApprove = { onApprove(request.id) },
+                    onReject = { onReject(request.id) },
+                    blockedReason = if (circle.isFull) "Límite del plan alcanzado. Mejora a Premium o retira a un cuidador." else null,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
         }
         StatusCard(home.lastSendMinutesAgo, home.watch.connected)
         Spacer(Modifier.height(12.dp))

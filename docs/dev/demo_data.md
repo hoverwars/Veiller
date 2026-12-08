@@ -41,7 +41,9 @@ Every account uses the password **`Veiller-Demo-2026`**.
    then approve Pedro.
 3. **Sofía**: "Unirse a otro círculo", type `7K2Q`, send the request.
 4. **Rosa**: home screen (watch status, caregivers) and "Mis permisos".
-5. **A new elder** (register in the app): consents, then a fresh invitation code.
+5. **A new elder** (register in the app): consents, then a fresh invitation code. Join with
+   it from a caregiver account: while the circle has no admin, the request shows up on the
+   elder's home. The first approved caregiver becomes admin and handles the next requests.
 
 ## Freshness and reset
 
