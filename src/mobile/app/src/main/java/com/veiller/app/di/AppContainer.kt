@@ -1,32 +1,43 @@
 package com.veiller.app.di
 
 import android.content.Context
-import com.veiller.app.data.fake.FakeAuthRepository
-import com.veiller.app.data.fake.FakeCircleRepository
-import com.veiller.app.data.fake.FakeConsentRepository
-import com.veiller.app.data.fake.FakeElderRepository
-import com.veiller.app.data.fake.FakePatientRepository
 import com.veiller.app.data.remote.ApiAuthRepository
+import com.veiller.app.data.remote.ApiCircleRepository
 import com.veiller.app.data.remote.ApiClient
+import com.veiller.app.data.remote.ApiConsentRepository
+import com.veiller.app.data.remote.ApiElderRepository
+import com.veiller.app.data.remote.ApiPatientRepository
 import com.veiller.app.data.repository.AuthRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.ConsentRepository
 import com.veiller.app.data.repository.ElderRepository
 import com.veiller.app.data.repository.PatientRepository
 import com.veiller.app.data.session.SessionStore
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
-/**
- * Inyección de dependencias manual. La autenticación ya usa el backend; el resto
- * de repositorios sigue con Fake* hasta que existan sus endpoints (reemplazar aquí).
- */
+/** Inyección de dependencias manual. */
 class AppContainer(context: Context) {
     private val sessionStore = SessionStore(context.applicationContext)
-    private val fakeCircles = FakeCircleRepository { sessionStore.session.first()?.user }
+    private val api = ApiClient(sessionStore)
+    private val circles = ApiCircleRepository(api.circlesApi)
+    private val patients = ApiPatientRepository(api.patientsApi)
 
-    val authRepository: AuthRepository = FakeAuthRepository(sessionStore) // ApiAuthRepository(ApiClient.authApi, sessionStore) cuando el servidor dev esté en línea
-    val circleRepository: CircleRepository = fakeCircles
-    val patientRepository: PatientRepository = FakePatientRepository(fakeCircles)
-    val consentRepository: ConsentRepository = FakeConsentRepository()
-    val elderRepository: ElderRepository = FakeElderRepository(fakeCircles)
+    val authRepository: AuthRepository = ApiAuthRepository(api.authApi, sessionStore)
+    val circleRepository: CircleRepository = circles
+    val patientRepository: PatientRepository = patients
+    val consentRepository: ConsentRepository = ApiConsentRepository(api.consentsApi)
+    val elderRepository: ElderRepository = ApiElderRepository(api.elderApi)
+
+    init {
+        // Lo que está en memoria pertenece al usuario con sesión.
+        MainScope().launch {
+            sessionStore.session.map { it?.user?.id }.distinctUntilChanged().collect {
+                circles.clear()
+                patients.clear()
+            }
+        }
+    }
 }

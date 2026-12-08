@@ -77,7 +77,7 @@ class HistoryViewModel(handle: SavedStateHandle, private val patients: PatientRe
 
     init {
         viewModelScope.launch {
-            _state.update { it.copy(patient = patients.getPatient(circleId)) }
+            patients.getPatient(circleId).onSuccess { patient -> _state.update { it.copy(patient = patient) } }
             load(HistoryRange.WEEK)
         }
     }
@@ -96,8 +96,9 @@ class HistoryViewModel(handle: SavedStateHandle, private val patients: PatientRe
         loadJob?.cancel()
         _state.update { it.copy(range = range, loading = true) }
         loadJob = viewModelScope.launch {
-            val history = patients.getHistory(circleId, range)
-            _state.update { it.copy(history = history, loading = false) }
+            patients.getHistory(circleId, range)
+                .onSuccess { history -> _state.update { it.copy(history = history, loading = false) } }
+                .onFailure { e -> _state.update { it.copy(history = null, loading = false, message = e.message) } }
         }
     }
 }
@@ -130,8 +131,10 @@ fun HistoryContent(
         RangeSelector(state.range, lockMonth = state.isFreePlan, onSelect = onRangeSelected)
         Spacer(Modifier.height(14.dp))
         val history = state.history
-        if (state.loading || history == null) {
+        if (state.loading) {
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+        } else if (history == null) {
+            Text("No se pudo cargar el histórico.", style = MaterialTheme.typography.bodySmall, color = VeillerColors.TextSecondary)
         } else {
             HeartRateCard(history.restingHeartRate)
             Spacer(Modifier.height(12.dp))

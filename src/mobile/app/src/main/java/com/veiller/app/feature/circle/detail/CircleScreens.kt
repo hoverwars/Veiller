@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
@@ -68,9 +69,17 @@ import kotlinx.coroutines.launch
 
 // ---------- Pestaña Círculo: lista de círculos ----------
 
-class CirclesViewModel(patients: PatientRepository) : ViewModel() {
-    val patients: StateFlow<List<PatientSummary>?> = patients.observePatients()
+class CirclesViewModel(private val repository: PatientRepository) : ViewModel() {
+    val patients: StateFlow<List<PatientSummary>?> = repository.observePatients()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    fun refresh() = viewModelScope.launch {
+        _error.value = null
+        repository.refreshPatients().onFailure { _error.value = it.message }
+    }
 }
 
 /** Lista mínima para elegir círculo desde la barra inferior (no está en los mockups). */
@@ -78,7 +87,16 @@ class CirclesViewModel(patients: PatientRepository) : ViewModel() {
 fun CirclesScreen(onOpenCircle: (String) -> Unit) {
     val viewModel = veillerViewModel { c, _ -> CirclesViewModel(c.patientRepository) }
     val patients by viewModel.patients.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
     VeillerScreen(title = "Mis círculos") {
+        error?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = VeillerColors.Danger)
+            Spacer(Modifier.height(12.dp))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             patients.orEmpty().forEach { patient ->
                 VeillerCard(onClick = { onOpenCircle(patient.circleId) }) {
@@ -107,6 +125,7 @@ data class CircleUiState(
     val circle: Circle? = null,
     val currentUserId: String? = null,
     val message: String? = null,
+    val loadError: String? = null,
 ) {
     val isAdmin: Boolean get() = circle?.admin?.userId == currentUserId
 }
@@ -118,19 +137,29 @@ class CircleViewModel(
 ) : ViewModel() {
     private val circleId = handle.toRoute<CircleDetailRoute>().circleId
     private val message = MutableStateFlow<String?>(null)
+    private val loadError = MutableStateFlow<String?>(null)
 
     val state: StateFlow<CircleUiState> =
-        combine(circles.observeCircle(circleId), auth.session, message) { circle, session, msg ->
-            CircleUiState(circle, session?.user?.id, msg)
+        combine(circles.observeCircle(circleId), auth.session, message, loadError) { circle, session, msg, error ->
+            CircleUiState(circle, session?.user?.id, msg, error)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CircleUiState())
+
+    fun refresh() = viewModelScope.launch {
+        loadError.value = null
+        circles.refreshCircle(circleId).onFailure { loadError.value = it.message }
+    }
 
     fun approve(requestId: String) = viewModelScope.launch {
         circles.approveRequest(circleId, requestId).onFailure { message.value = it.message }
     }
 
-    fun reject(requestId: String) = viewModelScope.launch { circles.rejectRequest(circleId, requestId) }
+    fun reject(requestId: String) = viewModelScope.launch {
+        circles.rejectRequest(circleId, requestId).onFailure { message.value = it.message }
+    }
 
-    fun remove(userId: String) = viewModelScope.launch { circles.removeMember(circleId, userId) }
+    fun remove(userId: String) = viewModelScope.launch {
+        circles.removeMember(circleId, userId).onFailure { message.value = it.message }
+    }
 
     fun messageShown() {
         message.value = null
@@ -147,6 +176,10 @@ fun CircleScreen(
     val viewModel = veillerViewModel { c, handle -> CircleViewModel(handle, c.circleRepository, c.authRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); viewModel.messageShown() }
     }
@@ -179,7 +212,9 @@ fun CircleContent(
     val ownerFirstName = circle?.owner?.fullName?.substringBefore(' ').orEmpty()
     VeillerScreen(title = "Círculo de $ownerFirstName", onBack = onBack, snackbarHostState = snackbarHostState) {
         if (circle == null) {
-            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            val error = state.loadError
+            if (error != null) Text(error, color = VeillerColors.Danger)
+            else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             return@VeillerScreen
         }
         PlanCard(circle, onUpgrade)

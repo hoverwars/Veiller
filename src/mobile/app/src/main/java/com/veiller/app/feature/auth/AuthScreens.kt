@@ -20,7 +20,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.veiller.app.core.designsystem.component.InfoBanner
 import com.veiller.app.core.designsystem.component.PrimaryButton
 import com.veiller.app.core.designsystem.component.StatusChip
 import com.veiller.app.core.designsystem.component.VeillerScreen
@@ -115,12 +114,6 @@ fun LoginContent(
         PasswordField(state.password, onPasswordChange, error = state.error, placeholder = "Tu contraseña", onDone = onSubmit)
         Spacer(Modifier.height(20.dp))
         PrimaryButton("Iniciar sesión", onClick = onSubmit, enabled = state.canSubmit, loading = state.loading)
-        Spacer(Modifier.height(20.dp))
-        InfoBanner(
-            title = "Modo demostración",
-            body = "Aún no hay backend. Usa laura@correo.com (cuidador) o rosa@correo.com (adulto mayor) " +
-                "con cualquier contraseña de 8 caracteres, o el correo con el que te registraste.",
-        )
     }
 }
 

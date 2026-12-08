@@ -68,6 +68,7 @@ data class ElderHomeUiState(
     val firstName: String = "",
     val home: ElderHome? = null,
     val loggedOut: Boolean = false,
+    val error: String? = null,
 )
 
 class ElderHomeViewModel(private val auth: AuthRepository, private val elder: ElderRepository) : ViewModel() {
@@ -76,7 +77,10 @@ class ElderHomeViewModel(private val auth: AuthRepository, private val elder: El
 
     fun refresh() = viewModelScope.launch {
         val name = auth.session.first()?.user?.firstName.orEmpty()
-        _state.update { it.copy(firstName = name, home = elder.getHome()) }
+        _state.update { it.copy(firstName = name, error = null) }
+        elder.getHome()
+            .onSuccess { home -> _state.update { it.copy(home = home) } }
+            .onFailure { e -> _state.update { it.copy(error = e.message) } }
     }
 
     fun logout() = viewModelScope.launch {
@@ -125,8 +129,12 @@ fun ElderHomeContent(
         bottomBar = { LinkButton("Mis permisos", onClick = onOpenPermissions) },
     ) {
         val home = state.home
+        state.error?.let {
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = VeillerColors.Danger)
+            Spacer(Modifier.height(12.dp))
+        }
         if (home == null) {
-            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            if (state.error == null) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             return@VeillerScreen
         }
         StatusCard(home.lastSendMinutesAgo, home.watch.connected)

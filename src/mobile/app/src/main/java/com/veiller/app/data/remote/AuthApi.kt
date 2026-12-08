@@ -3,7 +3,6 @@ package com.veiller.app.data.remote
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.Header
 import retrofit2.http.POST
 
 /** Endpoints /api/auth del backend. Las rutas son relativas a BuildConfig.API_BASE_URL. */
@@ -18,13 +17,13 @@ interface AuthApi {
     suspend fun refresh(@Body body: RefreshBody): TokenResponseDto
 
     @GET("auth/me")
-    suspend fun me(@Header("Authorization") bearer: String): UserDto
+    suspend fun me(): UserDto
 
     @POST("auth/me/onboarding")
-    suspend fun completeOnboarding(@Header("Authorization") bearer: String)
+    suspend fun completeOnboarding()
 
     @POST("auth/logout")
-    suspend fun logout(@Header("Authorization") bearer: String)
+    suspend fun logout()
 }
 
 @Serializable

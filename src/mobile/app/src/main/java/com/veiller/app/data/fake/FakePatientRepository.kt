@@ -15,12 +15,17 @@ class FakePatientRepository(private val circles: FakeCircleRepository) : Patient
     override fun observePatients(): Flow<List<PatientSummary>> =
         circles.circles.map { all -> all.values.map(::toSummary) }
 
-    override suspend fun getPatient(circleId: String): PatientSummary? {
+    override suspend fun refreshPatients(): Result<Unit> = Result.success(Unit)
+
+    override suspend fun getPatient(circleId: String): Result<PatientSummary> {
         delay(NETWORK_DELAY_MS)
-        return circles.circles.value[circleId]?.let(::toSummary)
+        return runCatching { toSummary(circles.circles.value.getValue(circleId)) }
     }
 
-    override suspend fun getHistory(circleId: String, range: HistoryRange): PatientHistory {
+    override suspend fun getHistory(circleId: String, range: HistoryRange): Result<PatientHistory> =
+        Result.success(history(circleId, range))
+
+    private suspend fun history(circleId: String, range: HistoryRange): PatientHistory {
         delay(NETWORK_DELAY_MS)
         if (FakeData.vitals[circleId]?.heartRate == null) {
             return PatientHistory(range, emptyList(), emptyList())

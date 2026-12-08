@@ -227,7 +227,10 @@ private fun CirclePreviewCard(preview: CirclePreview) {
             InitialsAvatar(preview.ownerInitials)
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("${preview.ownerName}, ${preview.ownerAge} años", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    listOfNotNull(preview.ownerName, preview.ownerAge?.let { "$it años" }).joinToString(", "),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 preview.adminName?.let {
                     Text("Administra: $it", style = MaterialTheme.typography.bodySmall, color = VeillerColors.TextSecondary)
                 }

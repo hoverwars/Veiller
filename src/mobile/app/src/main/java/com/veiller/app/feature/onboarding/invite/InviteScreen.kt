@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.veiller.app.core.designsystem.component.ChipTone
@@ -71,14 +72,12 @@ class InviteViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(InviteUiState())
     val state: StateFlow<InviteUiState> = _state
+    private var circleId: String? = null
 
     init {
         viewModelScope.launch {
             val name = auth.session.first()?.user?.firstName.orEmpty()
             _state.update { it.copy(ownerFirstName = name) }
-        }
-        viewModelScope.launch {
-            circles.observeCircle(circles.ownCircleId).collect { circle -> _state.update { it.copy(circle = circle) } }
         }
         newCode()
     }
@@ -86,17 +85,40 @@ class InviteViewModel(
     fun newCode() {
         _state.update { it.copy(generating = true) }
         viewModelScope.launch {
-            val invite = circles.generateInviteCode(circles.ownCircleId)
-            _state.update { it.copy(invite = invite, generating = false) }
+            val id = ownCircle() ?: return@launch
+            circles.generateInviteCode(id)
+                .onSuccess { invite -> _state.update { it.copy(invite = invite, generating = false) } }
+                .onFailure { e -> _state.update { it.copy(generating = false, message = e.message) } }
         }
     }
 
-    fun approve(requestId: String) = viewModelScope.launch {
-        circles.approveRequest(circles.ownCircleId, requestId)
-            .onFailure { e -> _state.update { it.copy(message = e.message) } }
+    /** Vuelve a leer el círculo: pueden haber llegado solicitudes. */
+    fun refresh() = viewModelScope.launch { circleId?.let { circles.refreshCircle(it) } }
+
+    /** El servidor crea el círculo al completar el onboarding, así que se completa antes de invitar. */
+    private suspend fun ownCircle(): String? {
+        circleId?.let { return it }
+        auth.completeOnboarding()
+        return circles.ownCircleId()
+            .onSuccess { id ->
+                circleId = id
+                viewModelScope.launch {
+                    circles.observeCircle(id).collect { circle -> _state.update { it.copy(circle = circle) } }
+                }
+            }
+            .onFailure { e -> _state.update { it.copy(generating = false, message = e.message) } }
+            .getOrNull()
     }
 
-    fun reject(requestId: String) = viewModelScope.launch { circles.rejectRequest(circles.ownCircleId, requestId) }
+    fun approve(requestId: String) = viewModelScope.launch {
+        val id = circleId ?: return@launch
+        circles.approveRequest(id, requestId).onFailure { e -> _state.update { it.copy(message = e.message) } }
+    }
+
+    fun reject(requestId: String) = viewModelScope.launch {
+        val id = circleId ?: return@launch
+        circles.rejectRequest(id, requestId).onFailure { e -> _state.update { it.copy(message = e.message) } }
+    }
 
     fun messageShown() = _state.update { it.copy(message = null) }
 
@@ -114,6 +136,10 @@ fun InviteScreen(onBack: (() -> Unit)?, onFinished: () -> Unit) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(state.finished) { if (state.finished) onFinished() }
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); viewModel.messageShown() }
@@ -204,6 +230,10 @@ private fun InviteCodeCard(ownerFirstName: String, invite: InviteCode?, generati
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Código del círculo de $ownerFirstName", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
+            if (invite == null && !generating) {
+                Text("No se pudo generar el código.", style = MaterialTheme.typography.bodySmall)
+                return@Column
+            }
             if (invite == null || generating) {
                 Box(Modifier.height(196.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) }
                 return@Column

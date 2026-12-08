@@ -13,26 +13,29 @@ class FakeConsentRepository : ConsentRepository {
 
     private var consents = HealthDataType.entries.map { ConsentItem(it, granted = it != HealthDataType.ECG) }
 
-    override suspend fun getConsents(circleId: String?): List<ConsentItem> {
+    override suspend fun getConsents(circleId: String?): Result<List<ConsentItem>> {
         delay(NETWORK_DELAY_MS)
-        return consents
+        return Result.success(consents)
     }
 
-    override suspend fun saveConsents(items: List<ConsentItem>) {
+    override suspend fun saveConsents(items: List<ConsentItem>): Result<Unit> {
         delay(NETWORK_DELAY_MS)
         consents = items
+        return Result.success(Unit)
     }
 }
 
 class FakeElderRepository(private val circles: FakeCircleRepository) : ElderRepository {
 
-    override suspend fun getHome(): ElderHome {
+    override suspend fun getHome(): Result<ElderHome> {
         delay(NETWORK_DELAY_MS)
-        val circle = circles.observeCircle(circles.ownCircleId).first()
-        return ElderHome(
-            lastSendMinutesAgo = 8,
-            watch = WatchStatus(connected = true, batteryPercent = 42),
-            caregivers = circle?.caregivers.orEmpty(),
+        val circle = circles.observeCircle(FakeData.ROSA_CIRCLE).first()
+        return Result.success(
+            ElderHome(
+                lastSendMinutesAgo = 8,
+                watch = WatchStatus(connected = true, batteryPercent = 42),
+                caregivers = circle?.caregivers.orEmpty(),
+            ),
         )
     }
 }

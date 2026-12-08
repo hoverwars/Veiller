@@ -65,9 +65,10 @@ data class ConsentUiState(
     val disclaimerAccepted: Boolean = false,
     val saving: Boolean = false,
     val done: Boolean = false,
+    val error: String? = null,
 ) {
     val canSubmit: Boolean
-        get() = !saving && when (mode) {
+        get() = !saving && items.isNotEmpty() && when (mode) {
             ConsentMode.ONBOARDING -> ConsentRules.canAccept(items, disclaimerAccepted)
             ConsentMode.EDIT -> true
             ConsentMode.READ_ONLY -> false
@@ -81,8 +82,9 @@ class ConsentViewModel(handle: SavedStateHandle, private val repository: Consent
 
     init {
         viewModelScope.launch {
-            val items = repository.getConsents(route.circleId)
-            _state.update { it.copy(loading = false, items = items) }
+            repository.getConsents(route.circleId)
+                .onSuccess { items -> _state.update { it.copy(loading = false, items = items) } }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }
         }
     }
 
@@ -95,10 +97,11 @@ class ConsentViewModel(handle: SavedStateHandle, private val repository: Consent
 
     fun submit() {
         if (!_state.value.canSubmit) return
-        _state.update { it.copy(saving = true) }
+        _state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             repository.saveConsents(_state.value.items)
-            _state.update { it.copy(saving = false, done = true) }
+                .onSuccess { _state.update { it.copy(saving = false, done = true) } }
+                .onFailure { e -> _state.update { it.copy(saving = false, error = e.message) } }
         }
     }
 }
@@ -157,6 +160,11 @@ fun ConsentContent(
             CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             return@VeillerScreen
         }
+        state.error?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = VeillerColors.Danger)
+            Spacer(Modifier.height(12.dp))
+        }
+        if (state.items.isEmpty()) return@VeillerScreen
         VeillerCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             state.items.forEachIndexed { index, item ->
                 if (index > 0) HorizontalDivider(color = VeillerColors.Border)

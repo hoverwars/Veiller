@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +46,11 @@ import com.veiller.app.feature.onboarding.invite.InviteScreen
 import com.veiller.app.feature.onboarding.welcome.WelcomeScreen
 import com.veiller.app.feature.profile.ComingSoonScreen
 import com.veiller.app.feature.profile.ProfileScreen
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.reflect.KClass
 
 /** Primera pantalla según la sesión guardada. */
@@ -75,8 +81,14 @@ private fun NavHostController.backOrNull(): (() -> Unit)? =
 private fun NavController.comingSoon(title: String) = navigate(ComingSoonRoute(title))
 
 @Composable
-fun VeillerNavHost(startDestination: Any) {
+fun VeillerNavHost(startDestination: Any, session: Flow<Session?>) {
     val nav = rememberNavController()
+
+    // La sesión también puede terminar sin que el usuario lo pida (token revocado).
+    LaunchedEffect(nav) {
+        session.map { it != null }.distinctUntilChanged().drop(1).filter { signedIn -> !signedIn }
+            .collect { nav.resetTo(WelcomeRoute) }
+    }
     val backStackEntry by nav.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.let(CaregiverTab::of)
 

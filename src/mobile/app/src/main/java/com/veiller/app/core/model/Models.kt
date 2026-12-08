@@ -53,7 +53,7 @@ data class JoinRequest(
 data class Circle(
     val id: String,
     val owner: CircleMember,
-    val ownerAge: Int,
+    val ownerAge: Int?,
     val plan: PlanTier,
     val members: List<CircleMember>,
     val pendingRequests: List<JoinRequest>,
@@ -67,7 +67,7 @@ data class Circle(
 data class CirclePreview(
     val code: String,
     val ownerName: String,
-    val ownerAge: Int,
+    val ownerAge: Int?,
     val adminName: String?,
     val plan: PlanTier,
     val caregiverCount: Int,
@@ -83,7 +83,7 @@ data class InviteCode(
 data class PatientSummary(
     val circleId: String,
     val fullName: String,
-    val age: Int,
+    val age: Int?,
     val plan: PlanTier,
     val caregiverCount: Int,
     val heartRateBpm: Int?,
@@ -91,7 +91,8 @@ data class PatientSummary(
     val spo2Percent: Int?,
     val bloodPressure: String?,
     val batteryPercent: Int?,
-    val lastSyncMinutesAgo: Int,
+    /** null cuando nunca se sincronizó. */
+    val lastSyncMinutesAgo: Int?,
 ) {
     val initials: String get() = initialsOf(fullName)
 }

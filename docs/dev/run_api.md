@@ -37,6 +37,12 @@ cd src/back
 dotnet ef migrations add <Name> --project Veiller.Api --output-dir Data/Migrations
 ```
 
+## Demo data
+
+Set `Seed:Enabled` to `true` (environment variable `Seed__Enabled`) to create demo accounts,
+circles and measurements at startup. It needs the Firebase configuration below. The dev server
+has it on; see [demo_data.md](demo_data.md).
+
 ## URLs
 
 | What    | URL                                    |

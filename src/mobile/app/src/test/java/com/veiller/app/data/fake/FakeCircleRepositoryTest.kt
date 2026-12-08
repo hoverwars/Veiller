@@ -20,7 +20,7 @@ class FakeCircleRepositoryTest {
     }
 
     @Test fun `un código generado se puede usar para unirse`() = runBlocking {
-        val invite = repo.generateInviteCode(FakeData.ROSA_CIRCLE)
+        val invite = repo.generateInviteCode(FakeData.ROSA_CIRCLE).getOrThrow()
         assertTrue(repo.findByCode(invite.code).isSuccess)
     }
 

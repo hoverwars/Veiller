@@ -28,11 +28,13 @@ class FakeCircleRepository(
     private val codes = mutableMapOf(FakeData.ROSA_CODE to FakeData.ROSA_CIRCLE)
     private var firstCodeServed = false
 
-    override val ownCircleId: String = FakeData.ROSA_CIRCLE
+    override suspend fun ownCircleId(): Result<String> = Result.success(FakeData.ROSA_CIRCLE)
+
+    override suspend fun refreshCircle(circleId: String): Result<Unit> = Result.success(Unit)
 
     override fun observeCircle(circleId: String): Flow<Circle?> = _circles.map { it[circleId] }
 
-    override suspend fun generateInviteCode(circleId: String): InviteCode {
+    override suspend fun generateInviteCode(circleId: String): Result<InviteCode> {
         delay(NETWORK_DELAY_MS)
         val code = if (!firstCodeServed && circleId == FakeData.ROSA_CIRCLE) {
             firstCodeServed = true
@@ -41,7 +43,7 @@ class FakeCircleRepository(
             "VLR-" + (1..4).map { CODE_ALPHABET.random() }.joinToString("")
         }
         codes[code] = circleId
-        return InviteCode(code, Instant.now().plus(Duration.ofHours(23).plusMinutes(58)))
+        return Result.success(InviteCode(code, Instant.now().plus(Duration.ofHours(23).plusMinutes(58))))
     }
 
     override suspend fun findByCode(code: String): Result<CirclePreview> {
@@ -93,16 +95,18 @@ class FakeCircleRepository(
         return Result.success(Unit)
     }
 
-    override suspend fun rejectRequest(circleId: String, requestId: String) {
+    override suspend fun rejectRequest(circleId: String, requestId: String): Result<Unit> {
         delay(NETWORK_DELAY_MS)
         updateCircle(circleId) { c -> c.copy(pendingRequests = c.pendingRequests.filterNot { it.id == requestId }) }
+        return Result.success(Unit)
     }
 
-    override suspend fun removeMember(circleId: String, userId: String) {
+    override suspend fun removeMember(circleId: String, userId: String): Result<Unit> {
         delay(NETWORK_DELAY_MS)
         updateCircle(circleId) { c ->
             c.copy(members = c.members.filterNot { it.userId == userId && it.role != MemberRole.DATA_OWNER })
         }
+        return Result.success(Unit)
     }
 
     private fun updateCircle(circleId: String, transform: (Circle) -> Circle) {

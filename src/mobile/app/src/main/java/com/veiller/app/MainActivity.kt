@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
                 if (destination == null) {
                     Box(Modifier.fillMaxSize().background(VeillerColors.Background))
                 } else {
-                    VeillerNavHost(startDestination = destination)
+                    VeillerNavHost(startDestination = destination, session = auth.session)
                 }
             }
         }

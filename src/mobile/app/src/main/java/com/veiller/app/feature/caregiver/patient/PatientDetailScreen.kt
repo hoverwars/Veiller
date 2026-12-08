@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
@@ -32,6 +33,7 @@ import com.veiller.app.core.designsystem.component.MetricCard
 import com.veiller.app.core.designsystem.component.SecondaryButton
 import com.veiller.app.core.designsystem.component.StatusChip
 import com.veiller.app.core.designsystem.component.VeillerScreen
+import com.veiller.app.core.designsystem.theme.VeillerColors
 import com.veiller.app.core.designsystem.theme.VeillerTheme
 import com.veiller.app.core.model.PatientSummary
 import com.veiller.app.core.model.PlanTier
@@ -43,13 +45,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-class PatientDetailViewModel(handle: SavedStateHandle, patients: PatientRepository) : ViewModel() {
+class PatientDetailViewModel(handle: SavedStateHandle, private val patients: PatientRepository) : ViewModel() {
     val circleId = handle.toRoute<PatientDetailRoute>().circleId
     private val _patient = MutableStateFlow<PatientSummary?>(null)
     val patient: StateFlow<PatientSummary?> = _patient
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
 
-    init {
-        viewModelScope.launch { _patient.value = patients.getPatient(circleId) }
+    fun refresh() = viewModelScope.launch {
+        _error.value = null
+        patients.getPatient(circleId)
+            .onSuccess { _patient.value = it }
+            .onFailure { _error.value = it.message }
     }
 }
 
@@ -58,8 +65,14 @@ class PatientDetailViewModel(handle: SavedStateHandle, patients: PatientReposito
 fun PatientDetailScreen(onBack: () -> Unit, onOpenHistory: (String) -> Unit, onOpenCircle: (String) -> Unit) {
     val viewModel = veillerViewModel { c, handle -> PatientDetailViewModel(handle, c.patientRepository) }
     val patient by viewModel.patient.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
     PatientDetailContent(
         patient = patient,
+        error = error,
         onBack = onBack,
         onOpenHistory = { onOpenHistory(viewModel.circleId) },
         onOpenCircle = { onOpenCircle(viewModel.circleId) },
@@ -72,6 +85,7 @@ fun PatientDetailContent(
     onBack: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenCircle: () -> Unit,
+    error: String? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     VeillerScreen(
@@ -92,11 +106,15 @@ fun PatientDetailContent(
         },
     ) {
         if (patient == null) {
-            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            if (error != null) Text(error, color = VeillerColors.Danger)
+            else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             return@VeillerScreen
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatusChip("Sincronizado hace ${Format.ago(patient.lastSyncMinutesAgo)}", tone = ChipTone.Neutral)
+            StatusChip(
+                patient.lastSyncMinutesAgo?.let { "Sincronizado hace ${Format.ago(it)}" } ?: "Sin sincronizar",
+                tone = ChipTone.Neutral,
+            )
             patient.batteryPercent?.let { StatusChip("Batería $it %", tone = ChipTone.Neutral) }
         }
         Spacer(Modifier.height(14.dp))
