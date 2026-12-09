@@ -29,9 +29,12 @@ Every account uses the password **`Veiller-Demo-2026`**.
 
 - Rosa's invitation code is **`VLR-7K2Q`**, valid for 30 days after each seed.
 - Carlos shares his ECG; everybody else keeps the default consents.
-- Rosa's heart rate is above the alert threshold, so the server opens an alert
-  (the app has no alerts screen yet).
-- SpO₂, blood pressure and battery are always empty: the server does not ingest them yet.
+- Rosa's heart rate is above the alert threshold, so the server opens a **critical alert**
+  (banner on Laura's and Juan's home, then the alerts list and the alert detail).
+- Rosa and Carlos have SpO₂ (96 % / 97 %), blood pressure (128/82 / 118/76), a week of screen
+  time (Rosa used her phone far less today: "Análisis del día"), a position 150 m / 40 m north of
+  their usual zone ("Casa", 500 m, Plaza de Bolívar, Bogotá). Elena has none of it.
+- Battery is always empty: Health Connect does not expose the watch battery.
 
 ## Things to try
 
@@ -40,10 +43,18 @@ Every account uses the password **`Veiller-Demo-2026`**.
 2. **Laura, Rosa's circle**: Pedro cannot be approved while the plan is full. Remove Juan,
    then approve Pedro.
 3. **Sofía**: "Unirse a otro círculo", type `7K2Q`, send the request.
-4. **Rosa**: home screen (watch status, caregivers) and "Mis permisos".
+4. **Rosa**: "Avisar a mis cuidadores" (opens a manual critical alert, notifies Laura and Juan),
+   then home screen (watch status, caregivers) and "Mis permisos".
 5. **A new elder** (register in the app): consents, then a fresh invitation code. Join with
    it from a caregiver account: while the circle has no admin, the request shows up on the
    elder's home. The first approved caregiver becomes admin and handles the next requests.
+
+6. **Laura, Rosa's circle**: "Reglas de alerta" (SpO₂ < 90, systolic > 160, 15 min out of zone),
+   "Ubicación" (OpenStreetMap map, "Usar su ubicación actual como zona").
+7. **Premium (simulated payment)**: Laura is the sponsor of Rosa's circle: "Mejorar a Premium" →
+   "Suscribirse" → "Confirmar pago simulado". Then "Cancelar suscripción": the circle keeps Premium
+   for 7 days; Juan (or anyone) can "Asumir suscripción", Laura can "Elegir cuidadores" (max 2).
+   History export (PDF) needs Premium; the 30-day range answers 403 on the Free plan.
 
 ## Freshness and reset
 

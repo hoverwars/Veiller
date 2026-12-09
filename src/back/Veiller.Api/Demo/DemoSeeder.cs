@@ -171,6 +171,7 @@ public sealed class DemoSeeder(
 
         if (circle.HeartRate is { } latest) AddHeartRate(elderId, latest, lastSync, now);
         if (circle.LastNightMinutes is { } lastNight) AddSleep(elderId, lastNight, now);
+        await ReplaceVitalsAsync(elderId, circle, lastSync, now, ct);
 
         var status = await db.HealthSyncStatuses.SingleOrDefaultAsync(s => s.ElderId == elderId, ct);
         if (status is null)
@@ -183,6 +184,39 @@ public sealed class DemoSeeder(
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+    }
+
+    /// <summary>Blood oxygen, blood pressure, screen time and position of the demo elder, rebuilt like the rest.</summary>
+    private async Task ReplaceVitalsAsync(string elderId, DemoCircle circle, DateTime lastSync, DateTime now, CancellationToken ct)
+    {
+        await db.Spo2Samples.Where(s => s.ElderId == elderId).ExecuteDeleteAsync(ct);
+        await db.BloodPressureSamples.Where(s => s.ElderId == elderId).ExecuteDeleteAsync(ct);
+        await db.ScreenTimeDays.Where(s => s.ElderId == elderId).ExecuteDeleteAsync(ct);
+        await db.LocationReadings.Where(s => s.ElderId == elderId).ExecuteDeleteAsync(ct);
+
+        if (circle.Spo2 is { } spo2) db.Spo2Samples.Add(new Spo2Sample { ElderId = elderId, Time = lastSync, Percent = spo2 });
+        if (circle.BloodPressure is { } bp) db.BloodPressureSamples.Add(new BloodPressureSample { ElderId = elderId, Time = lastSync, Systolic = bp.Systolic, Diastolic = bp.Diastolic });
+        if (circle.ScreenMinutes is { } screen)
+        {
+            var today = DateOnly.FromDateTime(now + LocalOffset);
+            for (var d = 0; d <= 7; d++)
+                db.ScreenTimeDays.Add(new ScreenTimeDay { ElderId = elderId, Date = today.AddDays(-d), Minutes = d == 0 ? screen.Today : screen.Usual, UpdatedAt = now });
+        }
+        if (circle.MetersNorthOfHome is { } meters)
+        {
+            // One degree of latitude is about 111 km.
+            db.LocationReadings.Add(new LocationReading
+            {
+                ElderId = elderId, Time = lastSync, Latitude = DemoData.HomeLatitude + meters / 111_000.0, Longitude = DemoData.HomeLongitude, AccuracyMeters = 20,
+            });
+            var home = await db.Circles.SingleAsync(c => c.OwnerUserId == elderId, ct);
+            if (home.ZoneLatitude is null)
+            {
+                home.ZoneLatitude = DemoData.HomeLatitude;
+                home.ZoneLongitude = DemoData.HomeLongitude;
+                home.ZoneLabel = "Casa";
+            }
+        }
     }
 
     /// <summary>One sample per hour over the last 30 days, calmer at night, ending on <paramref name="latest"/>.</summary>

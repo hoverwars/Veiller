@@ -16,7 +16,13 @@ public sealed record DemoCircle(
     IReadOnlyList<DemoMember> Members,
     TimeSpan LastSync,
     int? HeartRate = null,
-    int? LastNightMinutes = null);
+    int? LastNightMinutes = null,
+    int? Spo2 = null,
+    (int Systolic, int Diastolic)? BloodPressure = null,
+    /// <summary>Phone screen time today and on a usual day, in minutes.</summary>
+    (int Today, int Usual)? ScreenMinutes = null,
+    /// <summary>Where the phone is, as an offset in meters north of home (home is <see cref="DemoData.HomeLatitude"/>, <see cref="DemoData.HomeLongitude"/>).</summary>
+    int? MetersNorthOfHome = null);
 
 /// <summary>The personas of the mockups. Keep docs/dev/demo_data.md in step.</summary>
 public static class DemoData
@@ -44,14 +50,20 @@ public static class DemoData
         new(Sofia, "Sofía Torres", Role.Caregiver),
     ];
 
+    /// <summary>Plaza de Bolívar, Bogotá: the usual zone ("Casa") of the demo elders.</summary>
+    public const double HomeLatitude = 4.5981;
+    public const double HomeLongitude = -74.0760;
+
     public static readonly IReadOnlyList<DemoCircle> Circles =
     [
         new(Rosa, PlanTier.Free,
             [new(Laura, MemberRole.Admin), new(Juan, MemberRole.Caregiver)],
-            LastSync: TimeSpan.FromMinutes(8), HeartRate: 128, LastNightMinutes: 310),
+            LastSync: TimeSpan.FromMinutes(8), HeartRate: 128, LastNightMinutes: 310,
+            Spo2: 96, BloodPressure: (128, 82), ScreenMinutes: (90, 200), MetersNorthOfHome: 150),
         new(Carlos, PlanTier.Premium,
             [new(Juan, MemberRole.Admin), new(Ana, MemberRole.Caregiver), new(Laura, MemberRole.Caregiver)],
-            LastSync: TimeSpan.FromMinutes(12), HeartRate: 72, LastNightMinutes: 425),
+            LastSync: TimeSpan.FromMinutes(12), HeartRate: 72, LastNightMinutes: 425,
+            Spo2: 97, BloodPressure: (118, 76), ScreenMinutes: (150, 140), MetersNorthOfHome: 40),
         new(Elena, PlanTier.Free,
             [new(Laura, MemberRole.Admin)],
             LastSync: TimeSpan.FromHours(3)),
