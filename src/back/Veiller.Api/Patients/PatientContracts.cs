@@ -18,7 +18,9 @@ public sealed record PatientSummaryDto(
     string? BloodPressure,
     int? BatteryPercent,
     int LastSyncMinutesAgo,
-    DateTimeOffset? LastSyncAt);
+    DateTimeOffset? LastSyncAt,
+    /// <summary>"Análisis del día": only filled by the single-patient endpoint.</summary>
+    IReadOnlyList<InsightDto>? Insights = null);
 
 public enum HistoryRange
 {

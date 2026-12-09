@@ -37,7 +37,8 @@ public static class PatientEndpoints
         if (principal.Uid() is not { } uid) return Results.Unauthorized();
         if (await PatientSummaryService.FindFollowedCircleAsync(db, circleId, uid, ct) is not { } circle) return Results.NotFound();
 
-        return Results.Ok(await PatientSummaryService.BuildAsync(db, clock, circle, ct));
+        var summary = await PatientSummaryService.BuildAsync(db, clock, circle, ct);
+        return Results.Ok(summary with { Insights = await DailyInsights.BuildAsync(db, clock, PatientSummaryService.OwnerOf(circle).Id, ct) });
     }
 
     private static async Task<IResult> GetHistoryAsync(

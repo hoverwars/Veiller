@@ -53,7 +53,11 @@ data class PatientSummaryDto(
     val batteryPercent: Int? = null,
     val lastSyncMinutesAgo: Int = 0,
     val lastSyncAt: String? = null,
+    val insights: List<InsightDto> = emptyList(),
 )
+
+@Serializable
+data class InsightDto(val kind: String, val delta: Int, val unit: String)
 
 @Serializable
 data class DataPointDto(val label: String, val value: Float? = null)

@@ -14,6 +14,8 @@ import com.veiller.app.core.model.DataPoint
 import com.veiller.app.core.model.ElderHome
 import com.veiller.app.core.model.HealthDataType
 import com.veiller.app.core.model.HistoryRange
+import com.veiller.app.core.model.Insight
+import com.veiller.app.core.model.InsightKind
 import com.veiller.app.core.model.InviteCode
 import com.veiller.app.core.model.JoinRequest
 import com.veiller.app.core.model.MemberRole
@@ -85,7 +87,18 @@ fun PatientSummaryDto.toModel() = PatientSummary(
     bloodPressure = bloodPressure,
     batteryPercent = batteryPercent,
     lastSyncMinutesAgo = lastSyncMinutesAgo.takeIf { lastSyncAt != null },
+    insights = insights.mapNotNull { it.toModel() },
 )
+
+fun InsightDto.toModel(): Insight? {
+    val insightKind = when (kind) {
+        "RestingHeartRate" -> InsightKind.RESTING_HEART_RATE
+        "Sleep" -> InsightKind.SLEEP
+        "ScreenTime" -> InsightKind.SCREEN_TIME
+        else -> return null
+    }
+    return Insight(insightKind, delta, inMinutes = unit == "minutes")
+}
 
 fun PatientHistoryDto.toModel(range: HistoryRange) = PatientHistory(
     range,

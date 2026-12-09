@@ -102,9 +102,16 @@ data class PatientSummary(
     val batteryPercent: Int?,
     /** null cuando nunca se sincronizó. */
     val lastSyncMinutesAgo: Int?,
+    /** "Análisis del día" calculado por el servidor; vacío en la lista de pacientes. */
+    val insights: List<Insight> = emptyList(),
 ) {
     val initials: String get() = initialsOf(fullName)
 }
+
+enum class InsightKind { RESTING_HEART_RATE, SLEEP, SCREEN_TIME }
+
+/** Cuánto se aparta hoy de lo habitual del paciente: [delta] en porcentaje o minutos según [inMinutes]; negativo es menos. */
+data class Insight(val kind: InsightKind, val delta: Int, val inMinutes: Boolean)
 
 enum class HistoryRange(val label: String) {
     DAY("Día"),

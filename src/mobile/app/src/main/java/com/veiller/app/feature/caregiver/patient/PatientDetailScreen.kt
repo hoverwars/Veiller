@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import com.veiller.app.core.designsystem.component.VeillerCard
+import com.veiller.app.core.model.Insight
 import com.veiller.app.core.model.PatientLocation
 import com.veiller.app.data.repository.LocationRepository
 import com.veiller.app.feature.caregiver.location.LocationText
@@ -186,8 +187,27 @@ fun PatientDetailContent(
             MetricCard("SpO₂", patient.spo2Percent?.toString() ?: "—", Modifier.weight(1f), unit = patient.spo2Percent?.let { "%" }, state = PatientStatus.spo2(patient, alerts).chip())
             MetricCard("Presión", patient.bloodPressure ?: "—", Modifier.weight(1f), state = PatientStatus.bloodPressure(patient, alerts).chip())
         }
+        if (patient.insights.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            InsightsCard(patient.insights)
+        }
         Spacer(Modifier.height(12.dp))
         LocationCard(location, onOpenLocation)
+    }
+}
+
+@Composable
+private fun InsightsCard(insights: List<Insight>) {
+    VeillerCard {
+        Text("Análisis del día", style = MaterialTheme.typography.titleMedium)
+        insights.forEach { insight ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "• " + InsightText.sentence(insight),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (InsightText.isConcerning(insight)) VeillerColors.OnWarningContainer else VeillerColors.TextPrimary,
+            )
+        }
     }
 }
 
