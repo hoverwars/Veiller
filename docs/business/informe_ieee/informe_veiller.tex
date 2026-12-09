@@ -58,7 +58,7 @@ Un tercer perfil es el cuidador vinculado a varios pacientes, que participa en v
 \end{enumerate}
 
 \subsection{Modelo de ingresos}
-El modelo es \emph{freemium} y la unidad de cobro es el \textbf{círculo de cuidado}, no la cuenta de usuario (Tabla~\ref{tab:planes}). Un cuidador \emph{sponsor} paga la suscripción y arrastra a los demás sin costo de adquisición. Si el sponsor cancela, se prevé un período de gracia durante el cual otro cuidador puede asumir el plan.
+El modelo es \emph{freemium} y la unidad de cobro es el \textbf{círculo de cuidado}, no la cuenta de usuario (Tabla~\ref{tab:planes}). Un cuidador \emph{sponsor} paga la suscripción y arrastra a los demás sin costo de adquisición. Si el sponsor cancela, existe un período de gracia de 7 días durante el cual el círculo conserva Premium, otro cuidador puede asumir la suscripción y el administrador elige quién se queda (máximo 2 cuidadores en el plan gratuito) si nadie lo hace.
 
 \begin{table}[t]
 \caption{Planes de Veiller}\label{tab:planes}
@@ -112,6 +112,12 @@ El \emph{backend} es una API mínima de ASP.NET Core (.NET 10) con Entity Framew
 
 \subsection{Modelo de círculo y roles}
 Cada adulto mayor es titular de un círculo con tres roles: \emph{titular de los datos}, \emph{administrador} y \emph{cuidador}. Quien no pertenece a un círculo recibe un 404, de modo que ni siquiera se revela su existencia. El límite de cuidadores depende del plan del círculo.
+
+\subsection{Ubicación, histórico y análisis del día}
+El teléfono del adulto mayor envía su posición cada 15 minutos (Fused Location) y el cuidador la ve en un mapa de OpenStreetMap con la dirección, la antigüedad y la precisión de la lectura. Un administrador define la \emph{zona habitual} (centro y radio de 100 a 5000 m); si el adulto mayor permanece fuera durante el tiempo configurado se abre una alerta de salida de zona, que se cierra sola al volver. El botón \emph{Avisar a mis cuidadores} abre una alerta crítica manual (una a la vez) y la acompaña con la posición si el consentimiento lo permite. El histórico de 30 días y el reporte PDF son del plan Premium: el límite lo impone el servidor (403 en el plan gratuito) y no solo la interfaz. Finalmente, el \emph{análisis del día} compara, en el servidor, la frecuencia cardíaca en reposo, el sueño y el tiempo de pantalla de hoy con los siete días anteriores del mismo paciente y solo informa diferencias relevantes.
+
+\subsection{Suscripción simulada y período de gracia}
+La suscripción se paga con un flujo de pago \emph{simulado}: la aplicación genera un \emph{token} de demostración que el servidor valida con un verificador sustituible (	exttt{IPurchaseVerifier}), de modo que la integración con Google Play Billing solo exigiría cambiar esa pieza. Un \emph{token} paga un único círculo. Al cancelar, el círculo conserva Premium durante 7 días; un proceso periódico del servidor lo pasa a Gratis al terminar el plazo y retira a los cuidadores que excedan el límite, respetando la elección del administrador.
 
 \section{Motor de alertas}
 Se genera \textbf{una alerta por episodio}: mientras la condición persiste no se duplica y, al normalizarse, se cierra automáticamente. El motor se evalúa en cada sincronización y en un proceso periódico (cada 15 minutos). Cada círculo puede ajustar sus reglas; los valores por defecto (Tabla~\ref{tab:reglas}) son una propuesta de producto que \textbf{debe validarse con asesoría médica}.
@@ -167,7 +173,7 @@ Calidad & xUnit v3 con \texttt{WebApplicationFactory}, JUnit, integración conti
 Se eligió Health Connect~\cite{healthconnect} como única fuente de datos porque unifica a los fabricantes (por ejemplo Xiaomi o Garmin) siempre que sus aplicaciones escriban en él, y porque es la plataforma que Google promueve para datos de salud en Android.
 
 \section{Estado de la implementación}
-La Tabla~\ref{tab:estado} resume el estado a la fecha de este informe. Se distingue lo terminado de lo pendiente para no sobrestimar el alcance.
+La Tabla~\ref{tab:estado} resume el estado a la fecha de este informe. Se distingue lo terminado de lo que depende de configuración externa para no sobrestimar el alcance.
 
 \begin{table}[t]
 \caption{Estado de las funcionalidades}\label{tab:estado}
@@ -193,7 +199,7 @@ Análisis del día (comparación con los últimos 7 días) & Terminado \\
 \end{table}
 
 \section{Pruebas y calidad}
-El servidor cuenta con 629 pruebas de integración HTTP que usan sustitutos de Firebase y una base SQLite; cubren autenticación, consentimientos, círculos, sincronización, alertas y retención, y bloquean el despliegue si fallan. La aplicación móvil dispone de pruebas unitarias sobre el contrato de sincronización, los permisos de Health Connect y la lógica de alertas y estados. Aún no hay pruebas automatizadas de interfaz; la verificación visual se hace en un teléfono físico.
+El servidor cuenta con 629 pruebas de integración HTTP que usan sustitutos de Firebase y una base SQLite; cubren autenticación, consentimientos, círculos, sincronización, alertas, ubicación, suscripción y período de gracia, análisis del día y retención, y bloquean el despliegue si fallan. La aplicación móvil dispone de pruebas unitarias sobre el contrato de sincronización, los permisos de Health Connect y la lógica de alertas y estados. Aún no hay pruebas automatizadas de interfaz; la verificación visual se hace en un teléfono físico.
 
 \section{Análisis de competidores}
 No se realizó un estudio de mercado cuantitativo; el análisis siguiente es cualitativo, se basa en las características públicas generales de cada categoría y \textbf{debe verificarse} antes de usarse en un plan comercial.
