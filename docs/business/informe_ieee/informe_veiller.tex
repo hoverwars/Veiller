@@ -1,0 +1,244 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{booktabs,array,tabularx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{amsmath}
+\renewcommand{\arraystretch}{1.1}
+
+\begin{document}
+
+\title{Veiller: monitoreo de salud de adultos mayores\\mediante \emph{smartwatch}, Health Connect y círculos de cuidado}
+
+\author{\IEEEauthorblockN{Fabio Esteban Murcia Martínez, Juan David Rodríguez Gómez, Adrien Roho}
+\IEEEauthorblockA{Proyecto DADM-2026\\
+Diciembre de 2026}}
+
+\maketitle
+
+\begin{abstract}
+Veiller es una aplicación Android que permite a un cuidador familiar conocer el estado de salud de un adulto mayor sin tener que llamarlo ni revisar varias aplicaciones. El teléfono del adulto mayor lee los datos de su \emph{smartwatch} a través de Health Connect y los envía periódicamente a un servidor, donde un motor de reglas detecta valores irregulares y avisa a todos los miembros de un \emph{círculo de cuidado}. Este informe presenta el problema, la propuesta de valor, el modelo de negocio, la arquitectura y las tecnologías empleadas, el estado real de la implementación, el análisis de posibles competidores, los aspectos de privacidad y las limitaciones del proyecto.
+\end{abstract}
+
+\begin{IEEEkeywords}
+salud móvil, adultos mayores, Health Connect, alertas, cuidado familiar, Android, freemium.
+\end{IEEEkeywords}
+
+\section{Introducción}
+El envejecimiento de la población y la dispersión geográfica de las familias hacen que muchos adultos mayores vivan solos o con acompañamiento parcial, mientras que sus hijos, responsables de ellos, viven en otro lugar. Los relojes inteligentes ya miden frecuencia cardíaca, sueño, oxigenación o actividad, pero esos datos quedan en la aplicación de cada fabricante y rara vez llegan a la persona que se preocupa por el adulto mayor.
+
+Veiller aborda esta brecha con una idea simple: \emph{el sistema debe avisar cuando algo se sale de lo normal}, en lugar de exigir al cuidador que revise cifras. El proyecto se desarrolla en el marco de la asignatura DADM-2026 y se entrega en dos etapas; este documento recoge el estado de la segunda.
+
+\section{Planteamiento del problema y público objetivo}
+Se identifican tres problemas:
+\begin{itemize}
+\item \textbf{Preocupación constante:} el cuidador que no convive con el adulto mayor depende de llamadas para saber si está bien.
+\item \textbf{Fragmentación:} cada fabricante de relojes ofrece su propia aplicación; un cuidador con varios pacientes no tiene una vista única.
+\item \textbf{Datos sin interpretación:} las mediciones existen, pero nadie las vigila ni avisa a tiempo a toda la familia.
+\end{itemize}
+
+Se definen dos segmentos principales, tomados del \emph{Business Model Canvas} del proyecto:
+\begin{itemize}
+\item \textbf{Cuidador familiar} de 35 a 60 años, usuario Android, que no convive con el adulto mayor pero es responsable de él; es quien decide, configura y paga.
+\item \textbf{Adulto mayor} de 60 años o más, autónomo o semiautónomo, que usa el \emph{smartwatch} y genera los datos.
+\end{itemize}
+Un tercer perfil es el cuidador vinculado a varios pacientes, que participa en varios círculos a la vez.
+
+\section{Propuesta de valor y modelo de negocio}
+\subsection{Propuesta de valor}
+\begin{enumerate}
+\item El cuidador se entera del estado del adulto mayor sin llamar ni abrir la aplicación: el sistema avisa.
+\item Un único lugar concentra las métricas de todos los pacientes, sin una aplicación distinta por marca de reloj.
+\item Todos los cuidadores del círculo reciben las alertas críticas, incluso en el plan gratuito.
+\item El adulto mayor controla qué datos comparte mediante consentimientos por tipo de dato.
+\end{enumerate}
+
+\subsection{Modelo de ingresos}
+El modelo es \emph{freemium} y la unidad de cobro es el \textbf{círculo de cuidado}, no la cuenta de usuario (Tabla~\ref{tab:planes}). Un cuidador \emph{sponsor} paga la suscripción y arrastra a los demás sin costo de adquisición. Si el sponsor cancela, se prevé un período de gracia durante el cual otro cuidador puede asumir el plan.
+
+\begin{table}[t]
+\caption{Planes de Veiller}\label{tab:planes}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{Gratis} & \textbf{Premium} \\
+\midrule
+Cuidadores por círculo & hasta 2 & hasta 8 \\
+Alertas críticas & sí & sí \\
+Histórico & 7 días & completo \\
+Reportes exportables & no & PDF \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Estructura de costos y socios clave}
+Los costos principales son la infraestructura en la nube (que escala con el número de pacientes monitoreados), el desarrollo y mantenimiento, la comisión de la tienda de aplicaciones y el soporte de incorporación. Los socios clave son Google (Health Connect, Play Store, Play Billing) y los fabricantes de \emph{wearables} cuya compatibilidad con Health Connect define la cobertura real del producto. En el modelo de negocio, el cobro se realizaría por Google Play Billing; en la implementación actual el pago es \emph{simulado} (sección~\ref{sec:limites}).
+
+\section{Arquitectura del sistema}
+Veiller se compone de una aplicación Android, una API REST y una base de datos relacional. La Fig.~\ref{fig:arq} resume el flujo de datos.
+
+\begin{figure}[t]
+\centering
+\resizebox{.95\columnwidth}{!}{%
+\begin{tikzpicture}[node distance=7mm and 6mm,
+  box/.style={draw,rounded corners,align=center,minimum height=9mm,font=\footnotesize,inner sep=3pt},
+  arr/.style={-{Stealth[length=2mm]},thick}]
+\node[box] (watch) {Smartwatch};
+\node[box,right=of watch] (hc) {Health\\Connect};
+\node[box,right=of hc] (elder) {App del\\adulto mayor\\(WorkManager)};
+\node[box,below=of elder] (api) {API .NET 10\\Reglas y\\consentimientos};
+\node[box,below=of api] (db) {PostgreSQL};
+\node[box,left=of api] (fcm) {Firebase\\Cloud Messaging};
+\node[box,left=of fcm] (care) {App del\\cuidador};
+\draw[arr] (watch)--(hc);
+\draw[arr] (hc)--(elder);
+\draw[arr] (elder)--node[right,font=\scriptsize]{HTTPS}(api);
+\draw[arr] (api)--(db);
+\draw[arr] (api)--(fcm);
+\draw[arr] (fcm)--(care);
+\end{tikzpicture}}
+\caption{Flujo de datos: del reloj a la alerta en el teléfono del cuidador.}\label{fig:arq}
+\end{figure}
+
+\subsection{Aplicación móvil}
+La aplicación está escrita en Kotlin con Jetpack Compose. Usa Retrofit, OkHttp y \emph{kotlinx-serialization} para la comunicación, DataStore para la persistencia local y una inyección de dependencias manual (\texttt{AppContainer}). En el teléfono del adulto mayor, una tarea periódica de WorkManager (cada 15 minutos, con restricción de red) lee Health Connect y envía los datos al servidor; el tiempo de pantalla se obtiene con \texttt{UsageStatsManager}. La interfaz del cuidador incluye inicio con estado de cada paciente, ficha del paciente, lista y detalle de alertas, histórico y gestión del círculo.
+
+\subsection{Servidor}
+El \emph{backend} es una API mínima de ASP.NET Core (.NET 10) con Entity Framework Core sobre PostgreSQL, y Firebase para la autenticación y las notificaciones. Se organiza por funcionalidades: autenticación, consentimientos, círculos, sincronización de salud, resumen de pacientes, alertas, facturación y retención de datos. El contrato de sincronización (\texttt{POST /api/health/sync}) es idempotente, rechaza elementos individuales con su posición y motivo sin registrar el valor, y admite dos versiones de esquema (la versión 2 añade oxigenación, presión arterial y tiempo de pantalla).
+
+\subsection{Modelo de círculo y roles}
+Cada adulto mayor es titular de un círculo con tres roles: \emph{titular de los datos}, \emph{administrador} y \emph{cuidador}. Quien no pertenece a un círculo recibe un 404, de modo que ni siquiera se revela su existencia. El límite de cuidadores depende del plan del círculo.
+
+\section{Motor de alertas}
+Se genera \textbf{una alerta por episodio}: mientras la condición persiste no se duplica y, al normalizarse, se cierra automáticamente. El motor se evalúa en cada sincronización y en un proceso periódico (cada 15 minutos). Cada círculo puede ajustar sus reglas; los valores por defecto (Tabla~\ref{tab:reglas}) son una propuesta de producto que \textbf{debe validarse con asesoría médica}.
+
+\begin{table}[t]
+\caption{Reglas de alerta y valores por defecto}\label{tab:reglas}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Regla} & \textbf{Umbral} & \textbf{Severidad} \\
+\midrule
+Frecuencia cardíaca alta & $>120$ lpm & crítica \\
+Frecuencia cardíaca baja & $<40$ lpm & crítica \\
+Oxigenación (SpO$_2$) baja & $<$ 90~\% & crítica \\
+Presión sistólica alta & $\geq160$ mmHg & crítica \\
+Sueño insuficiente & $<4$ h & informativa \\
+Sin sincronización & configurable & advertencia \\
+Fuera de zona & 15 min & advertencia \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Solo se juzgan mediciones recientes (30 minutos para la frecuencia cardíaca, 3 horas para las demás) y solo si el adulto mayor concedió el consentimiento del dato correspondiente. Las alertas se resuelven como \emph{atendida} o \emph{falsa alarma}; se registra quién la resolvió, la primera resolución prevalece y las alertas cerradas por el sistema se marcan como automáticas. Las notificaciones \emph{push} se envían como mensajes de datos mediante FCM.
+
+\section{Privacidad, seguridad y cumplimiento}
+Los datos de salud son sensibles. Se adoptaron las siguientes medidas:
+\begin{itemize}
+\item \textbf{Consentimiento granular}: siete tipos de dato (frecuencia cardíaca, ubicación, sueño y tiempo de pantalla obligatorios; presión arterial, SpO$_2$ y ECG opcionales). Lo no consentido no se almacena ni se expone.
+\item \textbf{Mínima exposición}: las respuestas de error nunca contienen valores de salud; los resúmenes solo muestran datos recientes.
+\item \textbf{Aislamiento por círculo}: toda consulta valida la pertenencia al círculo.
+\item \textbf{Retención y exportación}: el servidor aplica políticas de retención y permite exportar los datos del titular.
+\item \textbf{Autenticación} mediante Firebase con roles en las \emph{claims}.
+\end{itemize}
+El tratamiento de datos de salud en Colombia está sujeto a la Ley 1581 de 2012 de protección de datos personales~\cite{ley1581}; un eventual despliegue comercial exigiría una revisión jurídica específica, así como la política de datos requerida por Google Play~\cite{healthconnect}.
+
+\section{Tecnologías utilizadas}
+\begin{table}[h]
+\caption{Pila tecnológica}\label{tab:tec}
+\centering
+\begin{tabular}{@{}p{2.1cm}p{5.4cm}@{}}
+\toprule
+\textbf{Capa} & \textbf{Tecnologías} \\
+\midrule
+Móvil & Kotlin, Jetpack Compose, Retrofit/OkHttp, kotlinx-serialization, DataStore, WorkManager, Health Connect, UsageStatsManager \\
+Servidor & ASP.NET Core (.NET 10), Entity Framework Core, PostgreSQL (SQLite en pruebas) \\
+Servicios & Firebase Authentication y Cloud Messaging \\
+Mapas & OpenStreetMap (previsto) \\
+Calidad & xUnit v3 con \texttt{WebApplicationFactory}, JUnit, integración continua con bloqueo de despliegue \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se eligió Health Connect~\cite{healthconnect} como única fuente de datos porque unifica a los fabricantes (por ejemplo Xiaomi o Garmin) siempre que sus aplicaciones escriban en él, y porque es la plataforma que Google promueve para datos de salud en Android.
+
+\section{Estado de la implementación}
+La Tabla~\ref{tab:estado} resume el estado a la fecha de este informe. Se distingue lo terminado de lo pendiente para no sobrestimar el alcance.
+
+\begin{table}[t]
+\caption{Estado de las funcionalidades}\label{tab:estado}
+\centering
+\small
+\begin{tabular}{@{}p{3.9cm}p{3.5cm}@{}}
+\toprule
+\textbf{Funcionalidad} & \textbf{Estado} \\
+\midrule
+Autenticación, consentimientos, círculos, invitaciones, roles & Terminado (etapa 1) \\
+Sincronización de salud periódica desde el teléfono (v1 y v2) & Terminado \\
+Alertas: lista agregada, detalle, resolución, reglas de SpO$_2$ y presión & Terminado (servidor y móvil) \\
+Estados del paciente, banner de alerta crítica & Terminado \\
+Pantalla de reglas de alerta & En curso \\
+Notificaciones \emph{push} & Pendiente (requiere configuración de Firebase) \\
+Histórico premium y reporte PDF & Pendiente \\
+Ubicación, mapa y aviso manual & Pendiente \\
+Premium con pago simulado & Pendiente \\
+Período de gracia de suscripción & Pendiente \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Pruebas y calidad}
+El servidor cuenta con 570 pruebas de integración HTTP que usan sustitutos de Firebase y una base SQLite; cubren autenticación, consentimientos, círculos, sincronización, alertas y retención, y bloquean el despliegue si fallan. La aplicación móvil dispone de pruebas unitarias sobre el contrato de sincronización, los permisos de Health Connect y la lógica de alertas y estados. Aún no hay pruebas automatizadas de interfaz; la verificación visual se hace en un teléfono físico.
+
+\section{Análisis de competidores}
+No se realizó un estudio de mercado cuantitativo; el análisis siguiente es cualitativo, se basa en las características públicas generales de cada categoría y \textbf{debe verificarse} antes de usarse en un plan comercial.
+
+\begin{table}[t]
+\caption{Categorías de competidores}\label{tab:comp}
+\centering
+\small
+\begin{tabular}{@{}p{2.3cm}p{2.7cm}p{2.2cm}@{}}
+\toprule
+\textbf{Categoría} & \textbf{Ejemplos} & \textbf{Limitación frente a Veiller} \\
+\midrule
+Aplicaciones de fabricantes de relojes & Garmin Connect, Samsung Health, Mi Fitness, Fitbit & Una por marca; orientadas al propio usuario, no al cuidador \\
+Funciones de salud familiar de plataforma & Compartir datos de salud de Apple; Google Fit/Health Connect & Compartición básica o ligada a un ecosistema; sin motor de alertas para el círculo \\
+Localización familiar & Life360 & Centradas en ubicación, no en señales vitales \\
+Teleasistencia y botones de alerta & Servicios de alarma personal con centro de atención & Requieren contrato y centro humano; mayor costo \\
+Telemonitoreo clínico & Plataformas para clínicas y aseguradoras & Dirigidas a instituciones, no al cuidador familiar \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Diferenciación.} Veiller combina tres elementos que cada categoría ofrece solo por separado: independencia de la marca del reloj (Health Connect), alertas dirigidas a todo un círculo familiar y un cobro por círculo que reparte el costo entre cuidadores. Su ventaja es defendible solo si la cobertura de dispositivos es amplia y las alertas son fiables; ambos puntos son riesgos (sección~\ref{sec:limites}).
+
+\section{Limitaciones y riesgos}\label{sec:limites}
+\begin{itemize}
+\item \textbf{Dispositivo médico:} Veiller no es un dispositivo médico ni sustituye un servicio de emergencias. Los umbrales por defecto no han sido validados clínicamente y los relojes de consumo tienen una precisión limitada.
+\item \textbf{ECG:} Health Connect no expone ECG; el consentimiento existe pero no hay fuente de datos.
+\item \textbf{Batería del reloj:} no está disponible en Health Connect; solo podría mostrarse la del teléfono.
+\item \textbf{Latencia:} los datos llegan con la cadencia de sincronización del reloj y de la tarea periódica (del orden de minutos), no en tiempo real.
+\item \textbf{Dependencia de terceros:} cobertura de dispositivos, políticas de Google Play y entrega de notificaciones.
+\item \textbf{Pago simulado:} la suscripción no usa un medio de pago real; la integración con Play Billing sería un trabajo posterior.
+\item \textbf{Permisos:} la lectura en segundo plano, el acceso al uso del teléfono y la ubicación requieren que el usuario conceda permisos especiales, lo que condiciona la incorporación (de ahí el onboarding asistido presencial).
+\end{itemize}
+
+\section{Trabajo futuro}
+Completar las notificaciones \emph{push}, el histórico y reporte PDF, la ubicación con zona habitual y alerta de salida, el aviso manual del adulto mayor, el pago simulado y el período de gracia; validar umbrales con profesionales de salud; realizar pruebas con usuarios reales; evaluar la integración con Play Billing; y analizar una versión para iOS.
+
+\section{Conclusiones}
+Veiller demuestra que es viable convertir los datos de un reloj inteligente en alertas útiles para un círculo familiar usando únicamente Health Connect y una arquitectura sencilla. La parte central del flujo (sincronización periódica, motor de reglas, alertas con resolución, consentimientos y roles) está implementada y probada; los elementos pendientes son acotados. El principal reto del producto no es técnico sino de confianza: umbrales validados, privacidad demostrable y cobertura de dispositivos.
+
+\begin{thebibliography}{1}
+\bibitem{healthconnect} Android Developers, ``Health Connect,'' documentación oficial. [En línea]. Disponible: \url{https://developer.android.com/health-and-fitness/guides/health-connect}
+\bibitem{ley1581} Congreso de la República de Colombia, ``Ley Estatutaria 1581 de 2012: disposiciones generales para la protección de datos personales,'' 2012.
+\bibitem{osm} OpenStreetMap Foundation, ``OpenStreetMap.'' [En línea]. Disponible: \url{https://www.openstreetmap.org}
+\bibitem{fcm} Google, ``Firebase Cloud Messaging.'' [En línea]. Disponible: \url{https://firebase.google.com/docs/cloud-messaging}
+\bibitem{ef} Microsoft, ``ASP.NET Core y Entity Framework Core,'' documentación oficial. [En línea]. Disponible: \url{https://learn.microsoft.com/aspnet/core}
+\end{thebibliography}
+
+\end{document}
