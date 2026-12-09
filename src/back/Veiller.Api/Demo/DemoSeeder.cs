@@ -210,6 +210,7 @@ public sealed class DemoSeeder(
                 ElderId = elderId, Time = lastSync, Latitude = DemoData.HomeLatitude + meters / 111_000.0, Longitude = DemoData.HomeLongitude, AccuracyMeters = 20,
             });
             var home = await db.Circles.SingleAsync(c => c.OwnerUserId == elderId, ct);
+            if (home.ZoneRadiusMeters < Location.Geo.MinZoneRadius) home.ZoneRadiusMeters = 500;
             if (home.ZoneLatitude is null)
             {
                 home.ZoneLatitude = DemoData.HomeLatitude;
