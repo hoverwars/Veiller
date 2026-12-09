@@ -98,6 +98,20 @@ fun Context.dial(phone: String) {
     startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()))
 }
 
+/** Comparte un archivo (p. ej. un PDF) con otra app mediante una URI temporal. */
+fun Context.shareFile(uri: android.net.Uri, mimeType: String, title: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        startActivity(Intent.createChooser(send, title))
+    } catch (_: ActivityNotFoundException) {
+        // Sin apps para compartir: no hay nada más que hacer.
+    }
+}
+
 fun Context.shareText(text: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

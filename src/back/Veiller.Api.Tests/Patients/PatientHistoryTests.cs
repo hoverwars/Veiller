@@ -1,12 +1,53 @@
 using System.Net;
 using Veiller.Api.Consents;
+using Veiller.Api.Data.Entities;
 using AuthRole = Veiller.Api.Auth.Role;
 
 namespace Veiller.Api.Tests.Patients;
 
 public sealed class PatientHistoryTests : PatientApiTestBase
 {
-    private Task<Guid> SeedAsync() => SeedCircleAsync("elder-1", Caregiver);
+    /// <summary>A Premium circle: the 30-day history is a Premium feature.</summary>
+    private async Task<Guid> SeedAsync()
+    {
+        var circle = await SeedFreeAsync();
+        using var _ = Factory.CreateDbScope(out var db);
+        (await db.Circles.FindAsync([circle], Ct))!.Plan = PlanTier.Premium;
+        await db.SaveChangesAsync(Ct);
+        return circle;
+    }
+
+    private Task<Guid> SeedFreeAsync() => SeedCircleAsync("elder-1", Caregiver);
+
+    [Theory]
+    [InlineData("day")]
+    [InlineData("week")]
+    public async Task The_free_plan_keeps_the_day_and_week_ranges(string range)
+    {
+        var circle = await SeedFreeAsync();
+
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync($"/api/patients/{circle}/history?range={range}", Caregiver)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_thirty_day_history_is_premium_only()
+    {
+        var circle = await SeedFreeAsync();
+
+        var response = await GetAsync($"/api/patients/{circle}/history?range=month", Caregiver);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains("Premium", await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_stranger_gets_404_not_403_on_a_free_circle()
+    {
+        var circle = await SeedFreeAsync();
+        await SeedUserAsync("stranger", AuthRole.Caregiver);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"/api/patients/{circle}/history?range=month", "stranger")).StatusCode);
+    }
 
     // ---- Input validation ----
 

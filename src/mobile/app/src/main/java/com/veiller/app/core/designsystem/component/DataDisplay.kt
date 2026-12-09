@@ -73,6 +73,9 @@ fun BarChart(
     barColor: Color = VeillerColors.ChartBar,
     chartHeight: Dp = 72.dp,
     description: String = "",
+    /** Pinta en rojo la barra más alta (p. ej. el pico de frecuencia cardíaca). */
+    highlightMax: Boolean = false,
+    highlightColor: Color = VeillerColors.Danger,
 ) {
     val max = entries.mapNotNull { it.value }.maxOrNull()?.takeIf { it > 0f } ?: 1f
     Column(modifier.fillMaxWidth()) {
@@ -89,7 +92,7 @@ fun BarChart(
                 val value = entry.value ?: return@forEachIndexed
                 val barHeight = size.height * (value / (max * 1.05f))
                 drawRoundRect(
-                    color = barColor,
+                    color = if (highlightMax && value == max) highlightColor else barColor,
                     topLeft = Offset(index * slot + (slot - barWidth) / 2f, size.height - barHeight),
                     size = Size(barWidth, barHeight),
                     cornerRadius = CornerRadius(6f, 6f),

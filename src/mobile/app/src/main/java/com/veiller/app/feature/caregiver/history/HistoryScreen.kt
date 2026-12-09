@@ -38,6 +38,10 @@ import com.veiller.app.core.designsystem.component.BarChart
 import com.veiller.app.core.designsystem.component.ChartEntry
 import com.veiller.app.core.designsystem.component.InfoBanner
 import com.veiller.app.core.designsystem.component.LinkButton
+import com.veiller.app.core.designsystem.component.SecondaryButton
+import com.veiller.app.core.ui.shareFile
+import com.veiller.app.data.export.HistoryPdfWriter
+import com.veiller.app.data.export.HistoryReport
 import com.veiller.app.core.designsystem.component.StatColumn
 import com.veiller.app.core.designsystem.component.VeillerCard
 import com.veiller.app.core.designsystem.component.VeillerScreen
@@ -90,6 +94,15 @@ class HistoryViewModel(handle: SavedStateHandle, private val patients: PatientRe
         if (range != _state.value.range) load(range)
     }
 
+    /** Genera el PDF del periodo en pantalla; null si aún no hay datos que exportar. */
+    fun report(): HistoryReport? {
+        val state = _state.value
+        val patient = state.patient ?: return null
+        val history = state.history ?: return null
+        val today = java.time.LocalDate.now().let { "%02d/%02d/%d".format(it.dayOfMonth, it.monthValue, it.year) }
+        return HistoryReport(patient.fullName, patient.age, history.range, today, history)
+    }
+
     fun messageShown() = _state.update { it.copy(message = null) }
 
     private fun load(range: HistoryRange) {
@@ -103,7 +116,7 @@ class HistoryViewModel(handle: SavedStateHandle, private val patients: PatientRe
     }
 }
 
-/** B5 · Histórico (sin resaltado de anomalías ni exportación PDF). */
+/** B5 · Histórico: barra máxima en rojo y exportación PDF (Premium). */
 @Composable
 fun HistoryScreen(onBack: () -> Unit, onOpenPremium: () -> Unit) {
     val viewModel = veillerViewModel { c, handle -> HistoryViewModel(handle, c.patientRepository) }
@@ -112,7 +125,17 @@ fun HistoryScreen(onBack: () -> Unit, onOpenPremium: () -> Unit) {
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); viewModel.messageShown() }
     }
-    HistoryContent(state, onBack, viewModel::onRangeSelected, onOpenPremium, snackbar)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    HistoryContent(
+        state, onBack, viewModel::onRangeSelected, onOpenPremium, snackbar,
+        onExport = {
+            val report = viewModel.report()
+            if (report != null) {
+                val file = HistoryPdfWriter.write(context, report)
+                context.shareFile(HistoryPdfWriter.uriFor(context, file), "application/pdf", "Reporte de salud")
+            }
+        },
+    )
 }
 
 @Composable
@@ -122,6 +145,7 @@ fun HistoryContent(
     onRangeSelected: (HistoryRange) -> Unit,
     onOpenPremium: () -> Unit,
     snackbarHostState: SnackbarHostState? = null,
+    onExport: () -> Unit = {},
 ) {
     VeillerScreen(
         title = "Histórico · ${state.patient?.fullName?.substringBefore(' ').orEmpty()}",
@@ -139,6 +163,11 @@ fun HistoryContent(
             HeartRateCard(history.restingHeartRate)
             Spacer(Modifier.height(12.dp))
             SleepCard(history.range, history.sleepHours)
+            Spacer(Modifier.height(12.dp))
+            SecondaryButton(
+                if (state.isFreePlan) "Exportar reporte PDF · Premium" else "Exportar reporte PDF",
+                onClick = if (state.isFreePlan) onOpenPremium else onExport,
+            )
         }
         if (state.isFreePlan) {
             Spacer(Modifier.height(12.dp))
@@ -212,7 +241,7 @@ private fun HeartRateCard(points: List<DataPoint>) {
             return@VeillerCard
         }
         Spacer(Modifier.height(14.dp))
-        BarChart(points.map { ChartEntry(it.label, it.value) }, description = "Frecuencia cardíaca en reposo")
+        BarChart(points.map { ChartEntry(it.label, it.value) }, description = "Frecuencia cardíaca en reposo", highlightMax = true)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             StatColumn("Prom.", values.average().roundToInt().toString())

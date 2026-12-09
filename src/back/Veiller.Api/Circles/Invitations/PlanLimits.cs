@@ -10,4 +10,7 @@ public static class PlanLimits
         PlanTier.Premium => 8,
         _ => 2,
     };
+
+    /// <summary>The 30-day history and the PDF report are Premium; the free plan keeps day and week.</summary>
+    public static bool AllowsMonthlyHistory(PlanTier plan) => plan == PlanTier.Premium;
 }

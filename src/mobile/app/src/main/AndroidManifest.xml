@@ -44,6 +44,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Comparte el reporte PDF del histórico (solo desde la caché de la app) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Alertas push (FCM, solo datos): la app arma el texto -->
         <service
             android:name=".data.push.VeillerMessagingService"

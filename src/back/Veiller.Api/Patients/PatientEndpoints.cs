@@ -1,3 +1,4 @@
+using Veiller.Api.Circles.Invitations;
 using System.Security.Claims;
 using Veiller.Api.Auth;
 using Veiller.Api.Data;
@@ -48,6 +49,8 @@ public static class PatientEndpoints
 
         var (parsedRange, offset, error) = PatientQueryValidator.ParseHistory(range, tzOffset);
         if (error is not null) return error;
+        if (parsedRange == HistoryRange.Month && !PlanLimits.AllowsMonthlyHistory(circle.Plan))
+            return Results.Problem("The 30-day history is part of the Premium plan.", statusCode: StatusCodes.Status403Forbidden);
 
         return Results.Ok(await PatientHistoryService.BuildAsync(db, clock, PatientSummaryService.OwnerOf(circle).Id, parsedRange, offset, ct));
     }
