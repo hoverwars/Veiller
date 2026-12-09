@@ -25,6 +25,12 @@ public sealed class Circle
     /// <summary>The store purchase that pays for the Premium plan; null on the Free plan. One purchase pays for one circle.</summary>
     public string? PlanPurchaseToken { get; set; }
 
+    /// <summary>
+    /// Set when the sponsor cancels: the circle keeps Premium until this instant so another caregiver can take the
+    /// subscription over. Null when the subscription is not being cancelled.
+    /// </summary>
+    public DateTimeOffset? PlanGraceUntil { get; set; }
+
     /// <summary>Center of the elder's usual zone ("home"); null until an admin sets it.</summary>
     public double? ZoneLatitude { get; set; }
 

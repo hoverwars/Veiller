@@ -12,5 +12,8 @@ public sealed class CircleMember
 
     public bool IsSponsor { get; set; }
 
+    /// <summary>The admin's choice of who stays when the grace period ends; null while nobody chose.</summary>
+    public bool? KeepOnDowngrade { get; set; }
+
     public DateTimeOffset JoinedAt { get; init; }
 }

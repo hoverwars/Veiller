@@ -95,12 +95,15 @@ public static class CircleEndpoints
             .Include(c => c.Members).ThenInclude(m => m.User)
             .SingleAsync(c => c.Id == id, ct);
 
-        var members = circle.Members.OrderBy(m => m.JoinedAt).Select(ToDto).ToList();
+        // While a cancelled subscription is in its grace period, show who would stay when it ends.
+        var staying = circle.PlanGraceUntil is null ? null : Billing.PlanService.StayingAfterDowngrade(circle.Members);
+        var members = circle.Members.OrderBy(m => m.JoinedAt)
+            .Select(m => ToDto(m) with { StaysAfterGrace = staying is null || m.Role == MemberRole.DataOwner ? null : staying.Contains(m.UserId) }).ToList();
         var owner = members.Single(m => m.Role == MemberRole.DataOwner);
         var ownerUser = circle.Members.Single(m => m.Role == MemberRole.DataOwner).User!;
 
         return Results.Ok(new CircleDto(
-            circle.Id, owner, CircleService.AgeOf(ownerUser.BirthDate, clock), circle.Plan, members, await InvitationService.PendingRequestsAsync(db, id, ct)));
+            circle.Id, owner, CircleService.AgeOf(ownerUser.BirthDate, clock), circle.Plan, members, await InvitationService.PendingRequestsAsync(db, id, ct), circle.PlanGraceUntil));
     }
 
     internal static CircleMemberDto ToDto(CircleMember m) =>

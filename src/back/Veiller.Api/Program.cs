@@ -33,7 +33,12 @@ builder.Services.AddHealthSync();
 builder.Services.AddRetention();
 builder.Services.AddAlerts();
 builder.Services.AddDemoSeed(builder.Configuration);
-builder.Services.AddSingleton<IPurchaseVerifier, GooglePlayPurchaseVerifier>();
+builder.Services.AddOptions<BillingOptions>().BindConfiguration(BillingOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+if (builder.Configuration.GetValue("Billing:SimulatedPurchases", true))
+    builder.Services.AddSingleton<IPurchaseVerifier, SimulatedPurchaseVerifier>();
+else
+    builder.Services.AddSingleton<IPurchaseVerifier, GooglePlayPurchaseVerifier>();
+builder.Services.AddHostedService<PlanGraceWorker>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

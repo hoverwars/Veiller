@@ -17,3 +17,15 @@ public sealed class GooglePlayPurchaseVerifier : IPurchaseVerifier
     public Task<bool> VerifyAsync(string purchaseToken, CancellationToken ct) =>
         throw new NotImplementedException("Google Play receipt validation is not connected yet.");
 }
+
+/// <summary>
+/// Accepts the fake tokens produced by the app's simulated payment screen: <c>sim_</c> followed by at least 8 letters, digits,
+/// dashes or underscores. No money is involved; one token still pays for one circle only (the plan service enforces it).
+/// </summary>
+public sealed partial class SimulatedPurchaseVerifier : IPurchaseVerifier
+{
+    [System.Text.RegularExpressions.GeneratedRegex("^sim_[A-Za-z0-9_-]{8,200}$")]
+    private static partial System.Text.RegularExpressions.Regex TokenFormat();
+
+    public Task<bool> VerifyAsync(string purchaseToken, CancellationToken ct) => Task.FromResult(TokenFormat().IsMatch(purchaseToken));
+}

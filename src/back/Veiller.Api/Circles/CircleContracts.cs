@@ -8,7 +8,8 @@ public sealed record CircleMemberDto(
     MemberRole Role,
     string? Relation,
     bool IsSponsor,
-    string? Phone);
+    string? Phone,
+    bool? StaysAfterGrace = null);
 
 public sealed record JoinRequestDto(string Id, string FullName);
 
@@ -18,7 +19,8 @@ public sealed record CircleDto(
     int? OwnerAge,
     PlanTier Plan,
     IReadOnlyList<CircleMemberDto> Members,
-    IReadOnlyList<JoinRequestDto> PendingRequests);
+    IReadOnlyList<JoinRequestDto> PendingRequests,
+    DateTimeOffset? PlanGraceUntil = null);
 
 public sealed record CircleSummaryDto(
     Guid Id,

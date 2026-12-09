@@ -131,6 +131,9 @@ namespace Veiller.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTimeOffset?>("PlanGraceUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PlanPurchaseToken")
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)");
@@ -173,6 +176,9 @@ namespace Veiller.Api.Data.Migrations
 
                     b.Property<DateTimeOffset>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("KeepOnDowngrade")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Role")
                         .IsRequired()
