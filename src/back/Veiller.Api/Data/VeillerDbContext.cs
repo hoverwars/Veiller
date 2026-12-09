@@ -27,6 +27,12 @@ public sealed class VeillerDbContext(DbContextOptions<VeillerDbContext> options)
 
     public DbSet<SleepStage> SleepStages => Set<SleepStage>();
 
+    public DbSet<Spo2Sample> Spo2Samples => Set<Spo2Sample>();
+
+    public DbSet<BloodPressureSample> BloodPressureSamples => Set<BloodPressureSample>();
+
+    public DbSet<ScreenTimeDay> ScreenTimeDays => Set<ScreenTimeDay>();
+
     public DbSet<HealthSyncStatus> HealthSyncStatuses => Set<HealthSyncStatus>();
 
     public DbSet<Alert> Alerts => Set<Alert>();

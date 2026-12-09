@@ -4,7 +4,7 @@ namespace Veiller.Api.Patients;
 
 /// <summary>
 /// What a caregiver sees of one elder. Every health field is nullable: no data, an expired reading or a missing consent
-/// all give <c>null</c>. SpO2, blood pressure and battery are not ingested yet (Health Connect v1) and are always null.
+/// all give <c>null</c>. The battery of the watch is not exposed by Health Connect and is always null.
 /// </summary>
 public sealed record PatientSummaryDto(
     Guid CircleId,

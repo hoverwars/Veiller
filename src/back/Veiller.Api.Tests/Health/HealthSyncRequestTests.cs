@@ -108,7 +108,7 @@ public sealed class HealthSyncRequestTests : HealthApiTestBase
     [Theory]
     [InlineData("""{"heartRateRecords":[]}""")]                       // schemaVersion missing
     [InlineData("""{"schemaVersion":null}""")]
-    [InlineData("""{"schemaVersion":2}""")]
+    [InlineData("""{"schemaVersion":3}""")]
     [InlineData("""{"schemaVersion":0}""")]
     [InlineData("""{"schemaVersion":-1}""")]
     public async Task Unsupported_or_missing_schema_version_is_400(string json)

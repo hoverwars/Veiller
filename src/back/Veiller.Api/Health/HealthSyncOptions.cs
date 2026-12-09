@@ -39,6 +39,14 @@ public static class HealthLimits
 
     /// <summary>Health Connect accepts at most 1 000 000 steps in one record.</summary>
     public const long MaxStepsPerHour = 1_000_000;
+
+    public const int MinSpo2 = 1;
+    public const int MaxSpo2 = 100;
+    public const int MinSystolic = 40;
+    public const int MaxSystolic = 300;
+    public const int MinDiastolic = 20;
+    public const int MaxDiastolic = 200;
+    public const int MaxScreenMinutesPerDay = 24 * 60;
 }
 
 public static class HealthServiceCollectionExtensions

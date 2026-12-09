@@ -34,7 +34,7 @@ public static class HealthEndpoints
         var limits = options.Value;
         var (request, error) = await HealthSyncBodyReader.ReadAsync(http, limits.MaxBodyBytes, ct);
         if (error is not null) return error;
-        if (request!.SchemaVersion != 1)
+        if (request!.SchemaVersion is not (1 or 2))
             return Results.Problem("Unsupported schemaVersion.", statusCode: StatusCodes.Status400BadRequest);
         if (HealthSyncValidator.CountItems(request, limits.MaxSamplesPerRecord) > limits.MaxItemsPerRequest) return HealthSyncBodyReader.TooLarge();
 
@@ -43,9 +43,10 @@ public static class HealthEndpoints
 
         // Counts only: health values (and the elder's identity) never reach the logs.
         loggers.CreateLogger("Veiller.Api.Health").LogInformation(
-            "Health sync stored: {HeartRateSamples} heart rate samples, {StepsHourly} steps buckets, {SleepSessions} sleep sessions, {Deleted} deletions; {Rejected} items rejected",
+            "Health sync stored: {HeartRateSamples} heart rate samples, {StepsHourly} steps buckets, {SleepSessions} sleep sessions, {Deleted} deletions, {Vitals} blood oxygen/pressure readings, {ScreenDays} screen time days; {Rejected} items rejected",
             response.Accepted.HeartRateSamples, response.Accepted.StepsHourly, response.Accepted.SleepSessions,
-            response.Accepted.Deleted, plan.RejectedCount);
+            response.Accepted.Deleted, response.Accepted.Spo2Samples + response.Accepted.BloodPressureSamples,
+            response.Accepted.ScreenTimeDays, plan.RejectedCount);
 
         await EvaluateAlertsAsync(db, clock, alertOptions.Value, notifier, elderId, loggers.CreateLogger("Veiller.Api.Alerts"), ct);
         return Results.Ok(response);

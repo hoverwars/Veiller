@@ -3,9 +3,9 @@ using Veiller.Api.Data;
 
 namespace Veiller.Api.Retention;
 
-public sealed record RetentionResult(int HeartRateRecords, int StepsHourly, int SleepSessions)
+public sealed record RetentionResult(int HeartRateRecords, int StepsHourly, int SleepSessions, int Vitals = 0)
 {
-    public int Total => HeartRateRecords + StepsHourly + SleepSessions;
+    public int Total => HeartRateRecords + StepsHourly + SleepSessions + Vitals;
 }
 
 public static class HealthRetentionService
@@ -21,6 +21,9 @@ public static class HealthRetentionService
         var heartRate = await db.HeartRateRecords.Where(r => r.End < cutoff).ExecuteDeleteAsync(ct);
         var steps = await db.StepsHourly.Where(s => s.End < cutoff).ExecuteDeleteAsync(ct);
         var sleep = await db.SleepSessions.Where(s => s.End < cutoff).ExecuteDeleteAsync(ct);
-        return new RetentionResult(heartRate, steps, sleep);
+        var vitals = await db.Spo2Samples.Where(s => s.Time < cutoff).ExecuteDeleteAsync(ct)
+                     + await db.BloodPressureSamples.Where(s => s.Time < cutoff).ExecuteDeleteAsync(ct)
+                     + await db.ScreenTimeDays.Where(s => s.Date < DateOnly.FromDateTime(cutoff)).ExecuteDeleteAsync(ct);
+        return new RetentionResult(heartRate, steps, sleep, vitals);
     }
 }

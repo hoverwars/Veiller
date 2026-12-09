@@ -26,10 +26,13 @@ public static class HealthSyncService
         }
 
         return new SyncResponse(
-            new SyncAccepted(plan.AcceptedHeartRateSamples, plan.StepsHourly.Count, plan.SleepSessions.Count, plan.AcceptedDeleted),
+            new SyncAccepted(
+                plan.AcceptedHeartRateSamples, plan.StepsHourly.Count, plan.SleepSessions.Count, plan.AcceptedDeleted,
+                plan.Spo2Samples.Count, plan.BloodPressureSamples.Count, plan.ScreenTimeDays.Count),
             new SyncRejected(
                 plan.RejectedHeartRateRecords, plan.RejectedStepsHourly, plan.RejectedSleepSessions, plan.RejectedDeleted,
-                plan.RejectedWatchLastSeenAt),
+                plan.RejectedWatchLastSeenAt,
+                plan.RejectedSpo2Samples, plan.RejectedBloodPressureSamples, plan.RejectedScreenTimeDays),
             now);
     }
 
@@ -40,6 +43,7 @@ public static class HealthSyncService
         await ReplaceHeartRateAsync(db, now, elderId, plan.HeartRateRecords, ct);
         await UpsertStepsAsync(db, now, elderId, plan.StepsHourly, ct);
         await ReplaceSleepAsync(db, now, elderId, plan.SleepSessions, ct);
+        await UpsertVitalsAsync(db, now, elderId, plan, ct);
         await db.SaveChangesAsync(ct);
 
         // Deletions come last: an id upserted and deleted in the same request ends up deleted.
@@ -95,6 +99,43 @@ public static class HealthSyncService
             else
             {
                 db.StepsHourly.Add(new StepsHour { ElderId = elderId, Start = b.Start, End = b.End, Count = b.Count, UpdatedAt = now });
+            }
+        }
+    }
+
+    /// <summary>Blood oxygen and blood pressure are keyed by instant, screen time by local day: the last value received wins.</summary>
+    private static async Task UpsertVitalsAsync(VeillerDbContext db, DateTime now, string elderId, SyncPlan plan, CancellationToken ct)
+    {
+        if (plan.Spo2Samples.Count > 0)
+        {
+            var times = plan.Spo2Samples.Select(s => s.Time).ToList();
+            var existing = await db.Spo2Samples.Where(s => s.ElderId == elderId && times.Contains(s.Time)).ToDictionaryAsync(s => s.Time, ct);
+            foreach (var s in plan.Spo2Samples)
+            {
+                if (existing.TryGetValue(s.Time, out var row)) row.Percent = s.Percent;
+                else db.Spo2Samples.Add(new Spo2Sample { ElderId = elderId, Time = s.Time, Percent = s.Percent });
+            }
+        }
+
+        if (plan.BloodPressureSamples.Count > 0)
+        {
+            var times = plan.BloodPressureSamples.Select(s => s.Time).ToList();
+            var existing = await db.BloodPressureSamples.Where(s => s.ElderId == elderId && times.Contains(s.Time)).ToDictionaryAsync(s => s.Time, ct);
+            foreach (var s in plan.BloodPressureSamples)
+            {
+                if (existing.TryGetValue(s.Time, out var row)) { row.Systolic = s.Systolic; row.Diastolic = s.Diastolic; }
+                else db.BloodPressureSamples.Add(new BloodPressureSample { ElderId = elderId, Time = s.Time, Systolic = s.Systolic, Diastolic = s.Diastolic });
+            }
+        }
+
+        if (plan.ScreenTimeDays.Count > 0)
+        {
+            var dates = plan.ScreenTimeDays.Select(s => s.Date).ToList();
+            var existing = await db.ScreenTimeDays.Where(s => s.ElderId == elderId && dates.Contains(s.Date)).ToDictionaryAsync(s => s.Date, ct);
+            foreach (var s in plan.ScreenTimeDays)
+            {
+                if (existing.TryGetValue(s.Date, out var row)) { row.Minutes = s.Minutes; row.UpdatedAt = now; }
+                else db.ScreenTimeDays.Add(new ScreenTimeDay { ElderId = elderId, Date = s.Date, Minutes = s.Minutes, UpdatedAt = now });
             }
         }
     }

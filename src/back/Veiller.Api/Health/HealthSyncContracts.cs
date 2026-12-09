@@ -12,7 +12,11 @@ public sealed record SyncRequest(
     List<HeartRateRecordItem?>? HeartRateRecords,
     List<StepsBucketItem?>? StepsHourly,
     List<SleepSessionItem?>? SleepSessions,
-    DeletedItems? Deleted);
+    DeletedItems? Deleted,
+    // Schema version 2: absent from a version 1 client, which is fine.
+    List<Spo2SampleItem?>? Spo2Samples = null,
+    List<BloodPressureSampleItem?>? BloodPressureSamples = null,
+    List<ScreenTimeDayItem?>? ScreenTimeDays = null);
 
 /// <summary>Informational only: never stored, never logged beyond counts.</summary>
 public sealed record SyncClientInfo(string? AppVersion, string? DeviceManufacturer, string? DeviceModel);
@@ -40,18 +44,31 @@ public sealed record SleepSessionItem(
 
 public sealed record SleepStageItem(DateTimeOffset? Start, DateTimeOffset? End, string? Stage);
 
+/// <summary>Blood oxygen, in percent. Longs so that an absurd value is a rejection, not a 400 for the whole request.</summary>
+public sealed record Spo2SampleItem(DateTimeOffset? Time, long? Percent);
+
+public sealed record BloodPressureSampleItem(DateTimeOffset? Time, long? Systolic, long? Diastolic);
+
+/// <summary><c>Date</c> is the local calendar day (<c>yyyy-MM-dd</c>) the phone measured; <c>Minutes</c> the total of that day so far.</summary>
+public sealed record ScreenTimeDayItem(string? Date, long? Minutes);
+
 public sealed record DeletedItems(List<string?>? HeartRateRecords, List<string?>? SleepSessions);
 
 public sealed record SyncResponse(SyncAccepted Accepted, SyncRejected Rejected, DateTimeOffset ServerTime);
 
-public sealed record SyncAccepted(int HeartRateSamples, int StepsHourly, int SleepSessions, int Deleted);
+public sealed record SyncAccepted(
+    int HeartRateSamples, int StepsHourly, int SleepSessions, int Deleted,
+    int Spo2Samples = 0, int BloodPressureSamples = 0, int ScreenTimeDays = 0);
 
 public sealed record SyncRejected(
     IReadOnlyList<RejectedItem> HeartRateRecords,
     IReadOnlyList<RejectedItem> StepsHourly,
     IReadOnlyList<RejectedItem> SleepSessions,
     IReadOnlyList<RejectedItem> Deleted,
-    string? WatchLastSeenAt);
+    string? WatchLastSeenAt,
+    IReadOnlyList<RejectedItem>? Spo2Samples = null,
+    IReadOnlyList<RejectedItem>? BloodPressureSamples = null,
+    IReadOnlyList<RejectedItem>? ScreenTimeDays = null);
 
 /// <summary>
 /// Position and reason only, never the rejected value (rejections can end up in logs).
@@ -78,6 +95,9 @@ public static class RejectionReason
     public const string CountOutOfRange = "COUNT_OUT_OF_RANGE";
     public const string TooManySamples = "TOO_MANY_SAMPLES";
     public const string TimeTooOld = "TIME_TOO_OLD";
+
+    // Schema version 2.
+    public const string ValueOutOfRange = "VALUE_OUT_OF_RANGE";
 }
 
 public sealed record HealthStatusDto(DateTimeOffset? LastUploadAt, DateTimeOffset? WatchLastSeenAt, LastSampleDto LastSample);

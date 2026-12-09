@@ -13,6 +13,9 @@ public static class HealthSyncValidator
     public static int CountItems(SyncRequest request, int maxSamplesPerRecord) =>
         (request.HeartRateRecords?.Sum(r => r?.Samples?.Count is { } n && n <= maxSamplesPerRecord ? n : 0) ?? 0)
         + (request.StepsHourly?.Count ?? 0)
+        + (request.Spo2Samples?.Count ?? 0)
+        + (request.BloodPressureSamples?.Count ?? 0)
+        + (request.ScreenTimeDays?.Count ?? 0)
         + (request.SleepSessions?.Count ?? 0)
         + (request.Deleted?.HeartRateRecords?.Count ?? 0)
         + (request.Deleted?.SleepSessions?.Count ?? 0);
@@ -26,6 +29,9 @@ public static class HealthSyncValidator
         ValidateHeartRate(request.HeartRateRecords, window, options.MaxSamplesPerRecord, plan);
         ValidateSteps(request.StepsHourly, window, plan);
         ValidateSleep(request.SleepSessions, window, plan);
+        ValidateSpo2(request.Spo2Samples, window, plan);
+        ValidateBloodPressure(request.BloodPressureSamples, window, plan);
+        ValidateScreenTime(request.ScreenTimeDays, now, options, plan);
         ValidateDeleted(request.Deleted, plan);
         return plan;
     }
@@ -209,6 +215,81 @@ public static class HealthSyncValidator
             planned.Add(new PlannedStage(s.UtcDateTime, e.UtcDateTime, SleepStages.Normalize(stage.Stage)));
         }
         return planned;
+    }
+
+    // ---- Blood oxygen, blood pressure, screen time (schema version 2) ----
+
+    private static void ValidateSpo2(List<Spo2SampleItem?>? samples, TimeWindow limit, SyncPlan plan)
+    {
+        if (samples is null) return;
+        var byTime = new Dictionary<DateTime, PlannedSpo2>();
+        for (var i = 0; i < samples.Count; i++)
+        {
+            var s = samples[i];
+            string? rejection = null;
+            if (s?.Time is not { } time || s.Percent is not { } percent) rejection = MissingField;
+            else if (percent is < HealthLimits.MinSpo2 or > HealthLimits.MaxSpo2) rejection = ValueOutOfRange;
+            else rejection = limit.Check(time.UtcDateTime);
+            if (rejection is not null)
+            {
+                plan.RejectedSpo2Samples.Add(new RejectedItem(i, rejection));
+                continue;
+            }
+            var utc = s!.Time!.Value.UtcDateTime;
+            byTime[utc] = new PlannedSpo2(utc, (int)s.Percent!.Value);
+        }
+        plan.Spo2Samples.AddRange(byTime.Values);
+    }
+
+    private static void ValidateBloodPressure(List<BloodPressureSampleItem?>? samples, TimeWindow limit, SyncPlan plan)
+    {
+        if (samples is null) return;
+        var byTime = new Dictionary<DateTime, PlannedBloodPressure>();
+        for (var i = 0; i < samples.Count; i++)
+        {
+            var s = samples[i];
+            string? rejection = null;
+            if (s?.Time is not { } time || s.Systolic is not { } sys || s.Diastolic is not { } dia) rejection = MissingField;
+            else if (sys is < HealthLimits.MinSystolic or > HealthLimits.MaxSystolic
+                     || dia is < HealthLimits.MinDiastolic or > HealthLimits.MaxDiastolic || dia >= sys) rejection = ValueOutOfRange;
+            else rejection = limit.Check(time.UtcDateTime);
+            if (rejection is not null)
+            {
+                plan.RejectedBloodPressureSamples.Add(new RejectedItem(i, rejection));
+                continue;
+            }
+            var utc = s!.Time!.Value.UtcDateTime;
+            byTime[utc] = new PlannedBloodPressure(utc, (int)s.Systolic!.Value, (int)s.Diastolic!.Value);
+        }
+        plan.BloodPressureSamples.AddRange(byTime.Values);
+    }
+
+    private static void ValidateScreenTime(List<ScreenTimeDayItem?>? days, DateTimeOffset now, HealthSyncOptions options, SyncPlan plan)
+    {
+        if (days is null) return;
+        // Local days run from the oldest zone (UTC-12) to the newest (UTC+14): a day is "future" only past tomorrow.
+        var latest = DateOnly.FromDateTime(now.UtcDateTime).AddDays(1);
+        var earliest = DateOnly.FromDateTime((now - options.MaxAge).UtcDateTime).AddDays(-1);
+        var byDate = new Dictionary<DateOnly, PlannedScreenTimeDay>();
+        for (var i = 0; i < days.Count; i++)
+        {
+            var d = days[i];
+            string? rejection = null;
+            DateOnly date = default;
+            if (d is null || IsBlank(d.Date) || d.Minutes is null) rejection = MissingField;
+            else if (!DateOnly.TryParseExact(d.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                         System.Globalization.DateTimeStyles.None, out date)) rejection = InvalidFormat;
+            else if (d.Minutes is < 0 or > HealthLimits.MaxScreenMinutesPerDay) rejection = ValueOutOfRange;
+            else if (date > latest) rejection = TimeInFuture;
+            else if (date < earliest) rejection = TimeTooOld;
+            if (rejection is not null)
+            {
+                plan.RejectedScreenTimeDays.Add(new RejectedItem(i, rejection));
+                continue;
+            }
+            byDate[date] = new PlannedScreenTimeDay(date, (int)d!.Minutes!.Value);
+        }
+        plan.ScreenTimeDays.AddRange(byDate.Values);
     }
 
     // ---- Deleted ----

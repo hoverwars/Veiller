@@ -9,6 +9,12 @@ public sealed class SyncPlan
 
     public List<PlannedSleepSession> SleepSessions { get; } = [];
 
+    public List<PlannedSpo2> Spo2Samples { get; } = [];
+
+    public List<PlannedBloodPressure> BloodPressureSamples { get; } = [];
+
+    public List<PlannedScreenTimeDay> ScreenTimeDays { get; } = [];
+
     public HashSet<string> DeletedHeartRateRecords { get; } = [];
 
     public HashSet<string> DeletedSleepSessions { get; } = [];
@@ -24,6 +30,12 @@ public sealed class SyncPlan
 
     public List<RejectedItem> RejectedDeleted { get; } = [];
 
+    public List<RejectedItem> RejectedSpo2Samples { get; } = [];
+
+    public List<RejectedItem> RejectedBloodPressureSamples { get; } = [];
+
+    public List<RejectedItem> RejectedScreenTimeDays { get; } = [];
+
     public string? RejectedWatchLastSeenAt { get; set; }
 
     public int AcceptedHeartRateSamples => HeartRateRecords.Sum(r => r.Samples.Count);
@@ -32,8 +44,15 @@ public sealed class SyncPlan
 
     public int RejectedCount =>
         RejectedHeartRateRecords.Count + RejectedStepsHourly.Count + RejectedSleepSessions.Count
-        + RejectedDeleted.Count + (RejectedWatchLastSeenAt is null ? 0 : 1);
+        + RejectedDeleted.Count + RejectedSpo2Samples.Count + RejectedBloodPressureSamples.Count + RejectedScreenTimeDays.Count
+        + (RejectedWatchLastSeenAt is null ? 0 : 1);
 }
+
+public sealed record PlannedSpo2(DateTime Time, int Percent);
+
+public sealed record PlannedBloodPressure(DateTime Time, int Systolic, int Diastolic);
+
+public sealed record PlannedScreenTimeDay(DateOnly Date, int Minutes);
 
 public sealed record PlannedSample(DateTime Time, int Bpm);
 

@@ -51,6 +51,25 @@ public static class PatientSummaryService
                 .FirstOrDefaultAsync(ct);
         }
 
+        int? spo2 = null;
+        if (Granted(HealthDataType.Spo2))
+        {
+            var since = nowUtc - Freshness;
+            spo2 = await db.Spo2Samples.AsNoTracking()
+                .Where(s => s.ElderId == owner.Id && s.Time > since && s.Time <= nowUtc)
+                .OrderByDescending(s => s.Time).Select(s => (int?)s.Percent).FirstOrDefaultAsync(ct);
+        }
+
+        string? bloodPressure = null;
+        if (Granted(HealthDataType.BloodPressure))
+        {
+            var since = nowUtc - Freshness;
+            var reading = await db.BloodPressureSamples.AsNoTracking()
+                .Where(s => s.ElderId == owner.Id && s.Time > since && s.Time <= nowUtc)
+                .OrderByDescending(s => s.Time).FirstOrDefaultAsync(ct);
+            if (reading is not null) bloodPressure = $"{reading.Systolic}/{reading.Diastolic}";
+        }
+
         var sleepMinutes = Granted(HealthDataType.Sleep) ? await LastNightMinutesAsync(db, owner.Id, nowUtc, ct) : null;
 
         var status = await db.HealthSyncStatuses.AsNoTracking().SingleOrDefaultAsync(s => s.ElderId == owner.Id, ct);
@@ -60,7 +79,7 @@ public static class PatientSummaryService
         return new PatientSummaryDto(
             circle.Id, owner.FullName, CircleService.AgeOf(owner.BirthDate, clock), circle.Plan,
             circle.Members.Count(m => m.Role != MemberRole.DataOwner),
-            heartRate, sleepMinutes, Spo2Percent: null, BloodPressure: null, BatteryPercent: null,
+            heartRate, sleepMinutes, Spo2Percent: spo2, BloodPressure: bloodPressure, BatteryPercent: null,
             minutesAgo, lastSync);
     }
 

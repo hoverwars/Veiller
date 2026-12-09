@@ -84,6 +84,26 @@ namespace Veiller.Api.Data.Migrations
                     b.ToTable("alert_rules", (string)null);
                 });
 
+            modelBuilder.Entity("Veiller.Api.Data.Entities.BloodPressureSample", b =>
+                {
+                    b.Property<string>("ElderId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("Time")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Diastolic")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Systolic")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ElderId", "Time");
+
+                    b.ToTable("blood_pressure_samples", (string)null);
+                });
+
             modelBuilder.Entity("Veiller.Api.Data.Entities.Circle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -322,6 +342,26 @@ namespace Veiller.Api.Data.Migrations
                     b.ToTable("join_requests", (string)null);
                 });
 
+            modelBuilder.Entity("Veiller.Api.Data.Entities.ScreenTimeDay", b =>
+                {
+                    b.Property<string>("ElderId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ElderId", "Date");
+
+                    b.ToTable("screen_time_days", (string)null);
+                });
+
             modelBuilder.Entity("Veiller.Api.Data.Entities.SleepSession", b =>
                 {
                     b.Property<string>("ElderId")
@@ -384,6 +424,23 @@ namespace Veiller.Api.Data.Migrations
                     b.HasKey("ElderId", "HcRecordId", "Ordinal");
 
                     b.ToTable("sleep_stages", (string)null);
+                });
+
+            modelBuilder.Entity("Veiller.Api.Data.Entities.Spo2Sample", b =>
+                {
+                    b.Property<string>("ElderId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("Time")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Percent")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ElderId", "Time");
+
+                    b.ToTable("spo2_samples", (string)null);
                 });
 
             modelBuilder.Entity("Veiller.Api.Data.Entities.StepsHour", b =>
@@ -466,6 +523,15 @@ namespace Veiller.Api.Data.Migrations
                     b.HasOne("Veiller.Api.Data.Entities.Circle", null)
                         .WithMany()
                         .HasForeignKey("CircleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Veiller.Api.Data.Entities.BloodPressureSample", b =>
+                {
+                    b.HasOne("Veiller.Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ElderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -567,6 +633,15 @@ namespace Veiller.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Veiller.Api.Data.Entities.ScreenTimeDay", b =>
+                {
+                    b.HasOne("Veiller.Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ElderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Veiller.Api.Data.Entities.SleepSession", b =>
                 {
                     b.HasOne("Veiller.Api.Data.Entities.User", null)
@@ -581,6 +656,15 @@ namespace Veiller.Api.Data.Migrations
                     b.HasOne("Veiller.Api.Data.Entities.SleepSession", null)
                         .WithMany("Stages")
                         .HasForeignKey("ElderId", "HcRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Veiller.Api.Data.Entities.Spo2Sample", b =>
+                {
+                    b.HasOne("Veiller.Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ElderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
