@@ -178,7 +178,7 @@ public sealed class AlertEndpointTests : AlertApiTestBase
         foreach (var uid in new[] { Plain, Admin, Elder })
         {
             var rules = await RulesAsync(uid);
-            Assert.Equal(4, rules.GetArrayLength());
+            Assert.Equal(7, rules.GetArrayLength());
             var high = rules.EnumerateArray().Single(r => r.GetProperty("type").GetString() == "HeartRateHigh");
             Assert.Equal(120, high.GetProperty("threshold").GetInt32());
             Assert.Equal("bpm", high.GetProperty("unit").GetString());

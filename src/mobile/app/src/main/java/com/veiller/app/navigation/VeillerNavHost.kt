@@ -44,6 +44,7 @@ import com.veiller.app.feature.onboarding.consent.ConsentMode
 import com.veiller.app.feature.onboarding.consent.ConsentScreen
 import com.veiller.app.feature.onboarding.invite.InviteScreen
 import com.veiller.app.feature.onboarding.welcome.WelcomeScreen
+import com.veiller.app.feature.onboarding.watch.WatchConnectScreen
 import com.veiller.app.feature.profile.ComingSoonScreen
 import com.veiller.app.feature.profile.ProfileScreen
 import kotlinx.coroutines.flow.Flow
@@ -130,8 +131,11 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>) {
                 val mode = ConsentMode.valueOf(entry.toRoute<ConsentRoute>().mode)
                 ConsentScreen(
                     onBack = nav.backOrNull(),
-                    onDone = { if (mode == ConsentMode.ONBOARDING) nav.navigate(InviteRoute) else nav.popBackStack() },
+                    onDone = { if (mode == ConsentMode.ONBOARDING) nav.navigate(WatchRoute) else nav.popBackStack() },
                 )
+            }
+            composable<WatchRoute> {
+                WatchConnectScreen(onBack = nav.backOrNull(), onContinue = { nav.navigate(InviteRoute) })
             }
             composable<InviteRoute> {
                 InviteScreen(onBack = nav.backOrNull(), onFinished = { nav.resetTo(ElderHomeRoute) })

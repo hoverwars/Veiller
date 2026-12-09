@@ -6,6 +6,43 @@ public enum AlertType
     HeartRateLow,
     SleepLow,
     NoSync,
+    Spo2Low,
+    BloodPressureHigh,
+
+    /// <summary>The elder left the usual zone for longer than the rule allows.</summary>
+    OutOfZone,
+
+    /// <summary>"Avisar a mis cuidadores": raised by the elder, never by a rule.</summary>
+    Manual,
+}
+
+/// <summary>How a caregiver should read an alert; derived from its type, not stored.</summary>
+public enum AlertSeverity
+{
+    Info,
+    Warning,
+    Critical,
+}
+
+/// <summary>How an alert was closed: by a caregiver (attended, false alarm) or by the evaluator when the condition ended.</summary>
+public enum AlertResolution
+{
+    Attended,
+    FalseAlarm,
+    Auto,
+}
+
+public static class AlertTypes
+{
+    /// <summary>Types a circle can configure; <see cref="AlertType.Manual"/> is raised by the elder and has no rule.</summary>
+    public static bool HasRule(this AlertType type) => type != AlertType.Manual;
+
+    public static AlertSeverity SeverityOf(this AlertType type) => type switch
+    {
+        AlertType.HeartRateHigh or AlertType.HeartRateLow or AlertType.Spo2Low or AlertType.BloodPressureHigh or AlertType.Manual => AlertSeverity.Critical,
+        AlertType.NoSync or AlertType.OutOfZone => AlertSeverity.Warning,
+        _ => AlertSeverity.Info,
+    };
 }
 
 public enum AlertStatus
@@ -35,6 +72,11 @@ public sealed class Alert
     public DateTimeOffset OpenedAt { get; init; }
 
     public DateTimeOffset? ResolvedAt { get; set; }
+
+    /// <summary>The caregiver who resolved it; null while open and for an automatic resolution.</summary>
+    public string? ResolvedByUserId { get; set; }
+
+    public AlertResolution? Resolution { get; set; }
 
     /// <summary>The measure that crossed the threshold: bpm for heart rate, minutes for sleep and for the silence of the watch.</summary>
     public int? Value { get; init; }

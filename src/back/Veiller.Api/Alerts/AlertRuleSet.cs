@@ -9,7 +9,7 @@ public sealed class AlertRuleSet
 
     private AlertRuleSet(Dictionary<AlertType, (bool, int)> rules) => _rules = rules;
 
-    public static IReadOnlyList<AlertType> Types { get; } = Enum.GetValues<AlertType>();
+    public static IReadOnlyList<AlertType> Types { get; } = Enum.GetValues<AlertType>().Where(t => t.HasRule()).ToList();
 
     public static AlertRuleSet Defaults(AlertOptions options) => new(new()
     {
@@ -17,6 +17,9 @@ public sealed class AlertRuleSet
         [AlertType.HeartRateLow] = (true, options.HeartRateLow),
         [AlertType.SleepLow] = (true, options.SleepLowMinutes),
         [AlertType.NoSync] = (true, options.NoSyncMinutes),
+        [AlertType.Spo2Low] = (true, options.Spo2LowPercent),
+        [AlertType.BloodPressureHigh] = (true, options.SystolicHigh),
+        [AlertType.OutOfZone] = (true, options.OutOfZoneMinutes),
     });
 
     public static AlertRuleSet From(AlertOptions options, IEnumerable<AlertRule> overrides)
@@ -33,7 +36,13 @@ public sealed class AlertRuleSet
     public IReadOnlyList<AlertRuleDto> ToDtos() =>
         Types.Select(t => new AlertRuleDto(t, _rules[t].Enabled, _rules[t].Threshold, UnitOf(t))).ToList();
 
-    public static string UnitOf(AlertType type) => type is AlertType.HeartRateHigh or AlertType.HeartRateLow ? "bpm" : "minutes";
+    public static string UnitOf(AlertType type) => type switch
+    {
+        AlertType.HeartRateHigh or AlertType.HeartRateLow => "bpm",
+        AlertType.Spo2Low => "percent",
+        AlertType.BloodPressureHigh => "mmHg",
+        _ => "minutes",
+    };
 
     /// <summary>Accepted threshold range per type (plausibility of what a caregiver can configure).</summary>
     public static (int Min, int Max) RangeOf(AlertType type) => type switch
@@ -41,6 +50,9 @@ public sealed class AlertRuleSet
         AlertType.HeartRateHigh => (60, 250),
         AlertType.HeartRateLow => (20, 100),
         AlertType.SleepLow => (60, 720),
+        AlertType.Spo2Low => (70, 98),
+        AlertType.BloodPressureHigh => (120, 250),
+        AlertType.OutOfZone => (5, 1440),
         _ => (30, 2880),
     };
 
@@ -69,7 +81,7 @@ public sealed class AlertRuleSet
         for (var i = 0; i < rules.Count; i++)
         {
             var rule = rules[i];
-            if (rule?.Type is not { } type || !Enum.IsDefined(type)) { errors[$"rules[{i}].type"] = ["A known alert type is required."]; continue; }
+            if (rule?.Type is not { } type || !Enum.IsDefined(type) || !type.HasRule()) { errors[$"rules[{i}].type"] = ["A known alert type is required."]; continue; }
             if (!seen.Add(type)) errors[$"rules[{i}].type"] = ["This type appears twice."];
             if (rule.Enabled is null) errors[$"rules[{i}].enabled"] = ["Required."];
             if (rule.Threshold is not { } threshold) { errors[$"rules[{i}].threshold"] = ["Required."]; continue; }

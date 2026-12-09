@@ -209,7 +209,7 @@ fun ConsentContent(
         },
     ) {
         if (state.mode == ConsentMode.ONBOARDING) {
-            StepProgress(current = 1, total = 2, label = "Consentimiento")
+            StepProgress(current = 1, total = 3, label = "Consentimiento")
             Spacer(Modifier.height(16.dp))
         }
         Text(intro, style = MaterialTheme.typography.bodyMedium, color = VeillerColors.TextSecondary)

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class RegisterRoute(val role: String)
 @Serializable object LoginRoute
 @Serializable data class ConsentRoute(val mode: String, val circleId: String? = null)
+@Serializable object WatchRoute
 @Serializable object InviteRoute
 @Serializable data class JoinCircleRoute(val fromOnboarding: Boolean)
 

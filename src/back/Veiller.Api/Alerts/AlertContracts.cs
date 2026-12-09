@@ -2,8 +2,27 @@ using Veiller.Api.Data.Entities;
 
 namespace Veiller.Api.Alerts;
 
+/// <summary>
+/// <c>Value</c> is the measure that crossed the threshold (bpm, percent, systolic mmHg, minutes). <c>Notified</c> lists the first names
+/// of the caregivers who received the push; <c>PatientPhone</c> is the elder's own phone, for the "call" button.
+/// </summary>
 public sealed record AlertDto(
-    Guid Id, Guid CircleId, AlertType Type, AlertStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? ResolvedAt, int? Value);
+    Guid Id,
+    Guid CircleId,
+    AlertType Type,
+    AlertStatus Status,
+    DateTimeOffset OpenedAt,
+    DateTimeOffset? ResolvedAt,
+    int? Value,
+    AlertSeverity Severity,
+    AlertResolution? Resolution,
+    string? ResolvedByName,
+    string PatientName,
+    string? PatientPhone,
+    IReadOnlyList<string> Notified);
+
+/// <summary><c>Resolution</c> is <c>attended</c> (default) or <c>falseAlarm</c>.</summary>
+public sealed record ResolveAlertRequest(string? Resolution);
 
 public sealed record AlertRuleDto(AlertType Type, bool Enabled, int Threshold, string Unit);
 

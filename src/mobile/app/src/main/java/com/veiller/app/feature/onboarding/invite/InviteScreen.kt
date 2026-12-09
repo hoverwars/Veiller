@@ -176,7 +176,7 @@ fun InviteContent(
         snackbarHostState = snackbarHostState,
         bottomBar = { PrimaryButton("Terminar", onClick = onFinish) },
     ) {
-        StepProgress(current = 2, total = 2, label = "Círculo de cuidado")
+        StepProgress(current = 3, total = 3, label = "Círculo de cuidado")
         Spacer(Modifier.height(16.dp))
         InviteCodeCard(state.ownerFirstName, state.invite, state.generating)
         Spacer(Modifier.height(12.dp))

@@ -26,6 +26,21 @@ public sealed class AlertOptions
     [Range(1, 1440)]
     public int SleepLowMinutes { get; set; } = 240;
 
+    /// <summary>Default blood oxygen floor, in percent.</summary>
+    [Range(50, 100)]
+    public int Spo2LowPercent { get; set; } = 90;
+
+    /// <summary>Default systolic ceiling in mmHg (a reading above it is a high blood pressure alert).</summary>
+    [Range(80, 300)]
+    public int SystolicHigh { get; set; } = 160;
+
+    /// <summary>Minutes outside the usual zone before an alert.</summary>
+    [Range(1, 1440)]
+    public int OutOfZoneMinutes { get; set; } = 15;
+
+    /// <summary>Blood oxygen and blood pressure are taken a few times a day: a reading this recent still describes now.</summary>
+    public TimeSpan VitalsFreshness { get; set; } = TimeSpan.FromHours(3);
+
     /// <summary>Default silence of the watch, in minutes, before an alert.</summary>
     [Range(1, 10080)]
     public int NoSyncMinutes { get; set; } = 360;

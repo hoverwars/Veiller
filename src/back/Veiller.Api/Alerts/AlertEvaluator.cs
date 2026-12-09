@@ -40,6 +40,24 @@ public static class AlertEvaluator
             verdicts.Add((AlertType.SleepLow, minutes is { } m ? m < rules.Threshold(AlertType.SleepLow) : null, minutes));
         }
 
+        if (Granted(HealthDataType.Spo2))
+        {
+            var since = now.UtcDateTime - options.VitalsFreshness;
+            var percent = await db.Spo2Samples.AsNoTracking()
+                .Where(s => s.ElderId == ownerId && s.Time > since && s.Time <= now.UtcDateTime)
+                .OrderByDescending(s => s.Time).Select(s => (int?)s.Percent).FirstOrDefaultAsync(ct);
+            verdicts.Add((AlertType.Spo2Low, percent is { } p ? p < rules.Threshold(AlertType.Spo2Low) : null, percent));
+        }
+
+        if (Granted(HealthDataType.BloodPressure))
+        {
+            var since = now.UtcDateTime - options.VitalsFreshness;
+            var systolic = await db.BloodPressureSamples.AsNoTracking()
+                .Where(s => s.ElderId == ownerId && s.Time > since && s.Time <= now.UtcDateTime)
+                .OrderByDescending(s => s.Time).Select(s => (int?)s.Systolic).FirstOrDefaultAsync(ct);
+            verdicts.Add((AlertType.BloodPressureHigh, systolic is { } sys ? sys > rules.Threshold(AlertType.BloodPressureHigh) : null, systolic));
+        }
+
         var status = await db.HealthSyncStatuses.AsNoTracking().SingleOrDefaultAsync(s => s.ElderId == ownerId, ct);
         if (status is not null)
         {
@@ -93,6 +111,7 @@ public static class AlertEvaluator
         {
             alert.Status = AlertStatus.Resolved;
             alert.ResolvedAt = now;
+            alert.Resolution = AlertResolution.Auto;
         }
     }
 }
