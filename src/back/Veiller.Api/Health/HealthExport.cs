@@ -22,6 +22,8 @@ public sealed record ExportedBloodPressureDto(DateTimeOffset Time, int Systolic,
 public sealed record ExportedScreenTimeDto(string Date, int Minutes);
 
 /// <summary>Every health measurement stored for an elder (right of access).</summary>
+public sealed record ExportedLocationDto(DateTimeOffset Time, double Latitude, double Longitude, int? AccuracyMeters);
+
 public sealed record HealthExportDto(
     HealthStatusDto Status,
     IReadOnlyList<ExportedHeartRateRecordDto> HeartRateRecords,
@@ -29,7 +31,8 @@ public sealed record HealthExportDto(
     IReadOnlyList<ExportedSleepSessionDto> SleepSessions,
     IReadOnlyList<ExportedSpo2Dto> Spo2Samples,
     IReadOnlyList<ExportedBloodPressureDto> BloodPressureSamples,
-    IReadOnlyList<ExportedScreenTimeDto> ScreenTimeDays);
+    IReadOnlyList<ExportedScreenTimeDto> ScreenTimeDays,
+    IReadOnlyList<ExportedLocationDto> LocationReadings);
 
 public static class HealthExport
 {
@@ -43,6 +46,7 @@ public static class HealthExport
 
         var spo2 = await db.Spo2Samples.AsNoTracking().Where(s => s.ElderId == elderId).ToListAsync(ct);
         var pressure = await db.BloodPressureSamples.AsNoTracking().Where(s => s.ElderId == elderId).ToListAsync(ct);
+        var places = await db.LocationReadings.AsNoTracking().Where(s => s.ElderId == elderId).ToListAsync(ct);
         var screen = await db.ScreenTimeDays.AsNoTracking().Where(s => s.ElderId == elderId).ToListAsync(ct);
 
         // Ordered in memory after loading. The whole history is exported: there is no retention policy yet (feature 9), so this grows with time.
@@ -57,6 +61,7 @@ public static class HealthExport
                 s.Stages.OrderBy(st => st.Ordinal).Select(st => new ExportedStageDto(st.Start.ToUtcOffset(), st.End.ToUtcOffset(), st.Stage)).ToList())).ToList(),
             spo2.OrderBy(s => s.Time).Select(s => new ExportedSpo2Dto(s.Time.ToUtcOffset(), s.Percent)).ToList(),
             pressure.OrderBy(s => s.Time).Select(s => new ExportedBloodPressureDto(s.Time.ToUtcOffset(), s.Systolic, s.Diastolic)).ToList(),
-            screen.OrderBy(s => s.Date).Select(s => new ExportedScreenTimeDto(s.Date.ToString("yyyy-MM-dd"), s.Minutes)).ToList());
+            screen.OrderBy(s => s.Date).Select(s => new ExportedScreenTimeDto(s.Date.ToString("yyyy-MM-dd"), s.Minutes)).ToList(),
+            places.OrderBy(s => s.Time).Select(s => new ExportedLocationDto(s.Time.ToUtcOffset(), s.Latitude, s.Longitude, s.AccuracyMeters)).ToList());
     }
 }

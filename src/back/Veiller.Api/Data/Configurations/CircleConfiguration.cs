@@ -13,6 +13,7 @@ public sealed class CircleConfiguration : IEntityTypeConfiguration<Circle>
         builder.Property(c => c.OwnerUserId).HasMaxLength(128).IsRequired();
         builder.Property(c => c.Plan).HasConversion<string>().HasMaxLength(20);
         builder.Property(c => c.PlanPurchaseToken).HasMaxLength(PurchaseTokenLimits.MaxLength);
+        builder.Property(c => c.ZoneLabel).HasMaxLength(40);
         builder.HasIndex(c => c.OwnerUserId).IsUnique();
         builder.HasIndex(c => c.PlanPurchaseToken).IsUnique();
         builder.HasOne<User>().WithMany().HasForeignKey(c => c.OwnerUserId).OnDelete(DeleteBehavior.Cascade);

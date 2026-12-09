@@ -58,6 +58,13 @@ public static class AlertEvaluator
             verdicts.Add((AlertType.BloodPressureHigh, systolic is { } sys ? sys > rules.Threshold(AlertType.BloodPressureHigh) : null, systolic));
         }
 
+        if (rules.IsEnabled(AlertType.OutOfZone) || await db.Alerts.AnyAsync(a => a.CircleId == circleId && a.Active && a.Type == AlertType.OutOfZone, ct))
+        {
+            var circle = await db.Circles.AsNoTracking().SingleAsync(c => c.Id == circleId, ct);
+            if (await Location.LocationService.MinutesOutsideAsync(db, clock, options, circle, ct) is { } outside)
+                verdicts.Add((AlertType.OutOfZone, outside >= rules.Threshold(AlertType.OutOfZone), outside));
+        }
+
         var status = await db.HealthSyncStatuses.AsNoTracking().SingleOrDefaultAsync(s => s.ElderId == ownerId, ct);
         if (status is not null)
         {

@@ -26,6 +26,17 @@ public sealed class BloodPressureSampleConfiguration : IEntityTypeConfiguration<
     }
 }
 
+public sealed class LocationReadingConfiguration : IEntityTypeConfiguration<LocationReading>
+{
+    public void Configure(EntityTypeBuilder<LocationReading> builder)
+    {
+        builder.ToTable("location_readings");
+        builder.HasKey(s => new { s.ElderId, s.Time });
+        builder.Property(s => s.ElderId).HasMaxLength(128);
+        builder.HasOne<User>().WithMany().HasForeignKey(s => s.ElderId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class ScreenTimeDayConfiguration : IEntityTypeConfiguration<ScreenTimeDay>
 {
     public void Configure(EntityTypeBuilder<ScreenTimeDay> builder)

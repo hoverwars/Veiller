@@ -33,6 +33,8 @@ public sealed class VeillerDbContext(DbContextOptions<VeillerDbContext> options)
 
     public DbSet<ScreenTimeDay> ScreenTimeDays => Set<ScreenTimeDay>();
 
+    public DbSet<LocationReading> LocationReadings => Set<LocationReading>();
+
     public DbSet<HealthSyncStatus> HealthSyncStatuses => Set<HealthSyncStatus>();
 
     public DbSet<Alert> Alerts => Set<Alert>();

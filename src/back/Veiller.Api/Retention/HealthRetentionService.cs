@@ -23,6 +23,7 @@ public static class HealthRetentionService
         var sleep = await db.SleepSessions.Where(s => s.End < cutoff).ExecuteDeleteAsync(ct);
         var vitals = await db.Spo2Samples.Where(s => s.Time < cutoff).ExecuteDeleteAsync(ct)
                      + await db.BloodPressureSamples.Where(s => s.Time < cutoff).ExecuteDeleteAsync(ct)
+                     + await db.LocationReadings.Where(s => s.Time < cutoff).ExecuteDeleteAsync(ct)
                      + await db.ScreenTimeDays.Where(s => s.Date < DateOnly.FromDateTime(cutoff)).ExecuteDeleteAsync(ct);
         return new RetentionResult(heartRate, steps, sleep, vitals);
     }

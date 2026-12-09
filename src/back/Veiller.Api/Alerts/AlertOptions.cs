@@ -34,6 +34,9 @@ public sealed class AlertOptions
     [Range(80, 300)]
     public int SystolicHigh { get; set; } = 160;
 
+    /// <summary>A position older than this says nothing about where the elder is now.</summary>
+    public TimeSpan LocationFreshness { get; set; } = TimeSpan.FromMinutes(45);
+
     /// <summary>Minutes outside the usual zone before an alert.</summary>
     [Range(1, 1440)]
     public int OutOfZoneMinutes { get; set; } = 15;

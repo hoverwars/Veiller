@@ -76,6 +76,8 @@ public static class AlertService
             alert.ResolvedAt = clock.GetUtcNow();
             alert.ResolvedByUserId = resolverId;
             alert.Resolution = resolution;
+            // A manual alert has no condition the evaluator could see end: resolving it ends the episode.
+            if (alert.Type == AlertType.Manual) alert.Active = false;
             await db.SaveChangesAsync(ct);
         }
         return AlertChange.Done;

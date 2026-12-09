@@ -135,6 +135,19 @@ namespace Veiller.Api.Data.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)");
 
+                    b.Property<string>("ZoneLabel")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<double?>("ZoneLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("ZoneLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("ZoneRadiusMeters")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerUserId")
@@ -348,6 +361,29 @@ namespace Veiller.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("join_requests", (string)null);
+                });
+
+            modelBuilder.Entity("Veiller.Api.Data.Entities.LocationReading", b =>
+                {
+                    b.Property<string>("ElderId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("Time")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AccuracyMeters")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("ElderId", "Time");
+
+                    b.ToTable("location_readings", (string)null);
                 });
 
             modelBuilder.Entity("Veiller.Api.Data.Entities.ScreenTimeDay", b =>
@@ -639,6 +675,15 @@ namespace Veiller.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Veiller.Api.Data.Entities.LocationReading", b =>
+                {
+                    b.HasOne("Veiller.Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ElderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Veiller.Api.Data.Entities.ScreenTimeDay", b =>
