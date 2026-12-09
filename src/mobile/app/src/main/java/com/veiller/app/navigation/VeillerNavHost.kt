@@ -34,6 +34,7 @@ import com.veiller.app.core.model.Session
 import com.veiller.app.feature.auth.LoginScreen
 import com.veiller.app.feature.auth.RegisterScreen
 import com.veiller.app.feature.caregiver.alerts.AlertDetailScreen
+import com.veiller.app.feature.caregiver.alerts.AlertRulesScreen
 import com.veiller.app.feature.caregiver.alerts.AlertsScreen
 import com.veiller.app.feature.caregiver.history.HistoryScreen
 import com.veiller.app.feature.caregiver.home.CaregiverHomeScreen
@@ -172,13 +173,15 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>) {
             composable<AlertsRoute> {
                 AlertsScreen(onOpenAlert = { circleId, alertId -> nav.navigate(AlertDetailRoute(circleId, alertId)) })
             }
+            composable<AlertRulesRoute> { AlertRulesScreen(onBack = { nav.popBackStack() }) }
             composable<AlertDetailRoute> { AlertDetailScreen(onBack = { nav.popBackStack() }) }
             composable<CirclesRoute> { CirclesScreen(onOpenCircle = { nav.navigate(CircleDetailRoute(it)) }) }
-            composable<CircleDetailRoute> {
+            composable<CircleDetailRoute> { entry ->
+                val circleId = entry.toRoute<CircleDetailRoute>().circleId
                 CircleScreen(
                     onBack = { nav.popBackStack() },
                     onUpgrade = { nav.comingSoon("Veiller Premium") },
-                    onOpenAlertRules = { nav.comingSoon("Reglas de alerta") },
+                    onOpenAlertRules = { nav.navigate(AlertRulesRoute(circleId)) },
                     onOpenConsents = { nav.navigate(ConsentRoute(ConsentMode.READ_ONLY.name, it)) },
                 )
             }
