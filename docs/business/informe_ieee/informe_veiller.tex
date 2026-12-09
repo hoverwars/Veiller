@@ -158,7 +158,7 @@ El tratamiento de datos de salud en Colombia está sujeto a la Ley 1581 de 2012 
 Móvil & Kotlin, Jetpack Compose, Retrofit/OkHttp, kotlinx-serialization, DataStore, WorkManager, Health Connect, UsageStatsManager \\
 Servidor & ASP.NET Core (.NET 10), Entity Framework Core, PostgreSQL (SQLite en pruebas) \\
 Servicios & Firebase Authentication y Cloud Messaging \\
-Mapas & OpenStreetMap (previsto) \\
+Mapas & OpenStreetMap (osmdroid), Fused Location \\
 Calidad & xUnit v3 con \texttt{WebApplicationFactory}, JUnit, integración continua con bloqueo de despliegue \\
 \bottomrule
 \end{tabular}
@@ -181,18 +181,19 @@ Autenticación, consentimientos, círculos, invitaciones, roles & Terminado (eta
 Sincronización de salud periódica desde el teléfono (v1 y v2) & Terminado \\
 Alertas: lista agregada, detalle, resolución, reglas de SpO$_2$ y presión & Terminado (servidor y móvil) \\
 Estados del paciente, banner de alerta crítica & Terminado \\
-Pantalla de reglas de alerta & En curso \\
-Notificaciones \emph{push} & Pendiente (requiere configuración de Firebase) \\
-Histórico premium y reporte PDF & Pendiente \\
-Ubicación, mapa y aviso manual & Pendiente \\
-Premium con pago simulado & Pendiente \\
-Período de gracia de suscripción & Pendiente \\
+Pantalla de reglas de alerta & Terminado \\
+Notificaciones \emph{push} & Implementado en la app y el servidor; falta configurar Firebase para probarlas \\
+Histórico premium (límite en el servidor) y reporte PDF & Terminado \\
+Ubicación (OpenStreetMap), zona habitual, alerta de salida y aviso manual & Terminado \\
+Premium con pago simulado & Terminado \\
+Período de gracia, asumir la suscripción y elegir quién se queda & Terminado \\
+Análisis del día (comparación con los últimos 7 días) & Terminado \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Pruebas y calidad}
-El servidor cuenta con 570 pruebas de integración HTTP que usan sustitutos de Firebase y una base SQLite; cubren autenticación, consentimientos, círculos, sincronización, alertas y retención, y bloquean el despliegue si fallan. La aplicación móvil dispone de pruebas unitarias sobre el contrato de sincronización, los permisos de Health Connect y la lógica de alertas y estados. Aún no hay pruebas automatizadas de interfaz; la verificación visual se hace en un teléfono físico.
+El servidor cuenta con 629 pruebas de integración HTTP que usan sustitutos de Firebase y una base SQLite; cubren autenticación, consentimientos, círculos, sincronización, alertas y retención, y bloquean el despliegue si fallan. La aplicación móvil dispone de pruebas unitarias sobre el contrato de sincronización, los permisos de Health Connect y la lógica de alertas y estados. Aún no hay pruebas automatizadas de interfaz; la verificación visual se hace en un teléfono físico.
 
 \section{Análisis de competidores}
 No se realizó un estudio de mercado cuantitativo; el análisis siguiente es cualitativo, se basa en las características públicas generales de cada categoría y \textbf{debe verificarse} antes de usarse en un plan comercial.
@@ -223,15 +224,15 @@ Telemonitoreo clínico & Plataformas para clínicas y aseguradoras & Dirigidas a
 \item \textbf{Batería del reloj:} no está disponible en Health Connect; solo podría mostrarse la del teléfono.
 \item \textbf{Latencia:} los datos llegan con la cadencia de sincronización del reloj y de la tarea periódica (del orden de minutos), no en tiempo real.
 \item \textbf{Dependencia de terceros:} cobertura de dispositivos, políticas de Google Play y entrega de notificaciones.
-\item \textbf{Pago simulado:} la suscripción no usa un medio de pago real; la integración con Play Billing sería un trabajo posterior.
+\item \textbf{Pago simulado:} la suscripción no usa un medio de pago real (el servidor acepta \emph{tokens} de demostración); la integración con Play Billing sería un trabajo posterior.
 \item \textbf{Permisos:} la lectura en segundo plano, el acceso al uso del teléfono y la ubicación requieren que el usuario conceda permisos especiales, lo que condiciona la incorporación (de ahí el onboarding asistido presencial).
 \end{itemize}
 
 \section{Trabajo futuro}
-Completar las notificaciones \emph{push}, el histórico y reporte PDF, la ubicación con zona habitual y alerta de salida, el aviso manual del adulto mayor, el pago simulado y el período de gracia; validar umbrales con profesionales de salud; realizar pruebas con usuarios reales; evaluar la integración con Play Billing; y analizar una versión para iOS.
+Configurar Firebase y probar las notificaciones \emph{push} de extremo a extremo; validar umbrales con profesionales de salud; realizar pruebas con usuarios reales; evaluar la integración con Play Billing; y analizar una versión para iOS.
 
 \section{Conclusiones}
-Veiller demuestra que es viable convertir los datos de un reloj inteligente en alertas útiles para un círculo familiar usando únicamente Health Connect y una arquitectura sencilla. La parte central del flujo (sincronización periódica, motor de reglas, alertas con resolución, consentimientos y roles) está implementada y probada; los elementos pendientes son acotados. El principal reto del producto no es técnico sino de confianza: umbrales validados, privacidad demostrable y cobertura de dispositivos.
+Veiller demuestra que es viable convertir los datos de un reloj inteligente en alertas útiles para un círculo familiar usando únicamente Health Connect y una arquitectura sencilla. El flujo completo (sincronización periódica, motor de reglas, alertas con resolución, ubicación, histórico, suscripción simulada, consentimientos y roles) está implementado y probado; solo queda la configuración externa de Firebase. El principal reto del producto no es técnico sino de confianza: umbrales validados, privacidad demostrable y cobertura de dispositivos.
 
 \begin{thebibliography}{1}
 \bibitem{healthconnect} Android Developers, ``Health Connect,'' documentación oficial. [En línea]. Disponible: \url{https://developer.android.com/health-and-fitness/guides/health-connect}
