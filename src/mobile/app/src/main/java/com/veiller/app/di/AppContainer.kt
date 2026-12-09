@@ -12,6 +12,8 @@ import com.veiller.app.data.push.PushAlert
 import com.veiller.app.data.push.PushTokenManager
 import com.veiller.app.data.remote.ApiAuthRepository
 import com.veiller.app.data.remote.ApiLocationRepository
+import com.veiller.app.data.remote.ApiPlanRepository
+import com.veiller.app.data.repository.PlanRepository
 import com.veiller.app.data.repository.LocationRepository
 import com.veiller.app.data.remote.ApiCircleRepository
 import com.veiller.app.data.remote.ApiClient
@@ -45,6 +47,7 @@ class AppContainer(context: Context) {
     private val alertsRepo = ApiAlertRepository(api.alertsApi)
 
     val locationGateway = LocationGateway(context.applicationContext)
+    val planRepository: PlanRepository by lazy { ApiPlanRepository(api.planApi, circleRepository) }
     val locationRepository: LocationRepository = ApiLocationRepository(api.locationApi)
     val locationSyncScheduler = LocationSyncScheduler(context.applicationContext)
     val locationSyncEngine = LocationSyncEngine(locationGateway, api.locationApi)

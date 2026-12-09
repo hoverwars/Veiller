@@ -39,6 +39,8 @@ data class CircleMember(
     val relation: String? = null,
     val isSponsor: Boolean = false,
     val phone: String? = null,
+    /** Solo durante el periodo de gracia: si seguirá en el círculo cuando termine. */
+    val staysAfterGrace: Boolean? = null,
 ) {
     val initials: String get() = initialsOf(fullName)
 }
@@ -57,9 +59,13 @@ data class Circle(
     val plan: PlanTier,
     val members: List<CircleMember>,
     val pendingRequests: List<JoinRequest>,
+    /** El sponsor canceló: el círculo sigue Premium hasta este instante. */
+    val planGraceUntil: Instant? = null,
 ) {
     val caregivers: List<CircleMember> get() = members.filter { it.role != MemberRole.DATA_OWNER }
     val isFull: Boolean get() = caregivers.size >= plan.maxCaregivers
+    val inGrace: Boolean get() = planGraceUntil != null
+    val sponsor: CircleMember? get() = members.firstOrNull { it.isSponsor && it.role != MemberRole.DATA_OWNER }
     val admin: CircleMember? get() = members.firstOrNull { it.role == MemberRole.ADMIN }
 
     /** Solicitudes que debe resolver el titular: solo cuando nadie administra el círculo. */

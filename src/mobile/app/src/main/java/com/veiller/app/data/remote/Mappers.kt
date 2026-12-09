@@ -56,7 +56,7 @@ fun List<ConsentItemDto>.toModel(): List<ConsentItem> = mapNotNull { dto ->
 
 fun ConsentItem.toDto() = ConsentItemDto(type.wire, granted)
 
-fun CircleMemberDto.toModel() = CircleMember(userId, fullName, memberRoleOf(role), relation, isSponsor, phone)
+fun CircleMemberDto.toModel() = CircleMember(userId, fullName, memberRoleOf(role), relation, isSponsor, phone, staysAfterGrace)
 
 fun CircleDto.toModel() = Circle(
     id = id,
@@ -65,6 +65,7 @@ fun CircleDto.toModel() = Circle(
     plan = planOf(plan),
     members = members.map { it.toModel() },
     pendingRequests = pendingRequests.map { JoinRequest(it.id, it.fullName) },
+    planGraceUntil = planGraceUntil?.let { OffsetDateTime.parse(it).toInstant() },
 )
 
 // OffsetDateTime y no Instant.parse: en Android el segundo no acepta "+00:00".

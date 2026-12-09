@@ -38,6 +38,7 @@ import com.veiller.app.feature.caregiver.alerts.AlertRulesScreen
 import com.veiller.app.feature.caregiver.alerts.AlertsScreen
 import com.veiller.app.feature.caregiver.history.HistoryScreen
 import com.veiller.app.feature.caregiver.location.LocationScreen
+import com.veiller.app.feature.premium.PremiumScreen
 import com.veiller.app.feature.caregiver.home.CaregiverHomeScreen
 import com.veiller.app.feature.caregiver.patient.PatientDetailScreen
 import com.veiller.app.feature.circle.detail.CircleScreen
@@ -184,8 +185,10 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>, pendingAlert:
                 )
             }
             composable<LocationRoute> { LocationScreen(onBack = { nav.popBackStack() }) }
-            composable<HistoryRoute> {
-                HistoryScreen(onBack = { nav.popBackStack() }, onOpenPremium = { nav.comingSoon("Veiller Premium") })
+            composable<PremiumRoute> { PremiumScreen(onBack = { nav.popBackStack() }) }
+            composable<HistoryRoute> { entry ->
+                val historyCircleId = entry.toRoute<HistoryRoute>().circleId
+                HistoryScreen(onBack = { nav.popBackStack() }, onOpenPremium = { nav.navigate(PremiumRoute(historyCircleId)) })
             }
             composable<AlertsRoute> {
                 AlertsScreen(onOpenAlert = { circleId, alertId -> nav.navigate(AlertDetailRoute(circleId, alertId)) })
@@ -197,7 +200,7 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>, pendingAlert:
                 val circleId = entry.toRoute<CircleDetailRoute>().circleId
                 CircleScreen(
                     onBack = { nav.popBackStack() },
-                    onUpgrade = { nav.comingSoon("Veiller Premium") },
+                    onUpgrade = { nav.navigate(PremiumRoute(circleId)) },
                     onOpenAlertRules = { nav.navigate(AlertRulesRoute(circleId)) },
                     onOpenConsents = { nav.navigate(ConsentRoute(ConsentMode.READ_ONLY.name, it)) },
                 )

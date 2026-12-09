@@ -42,6 +42,7 @@ data class CircleMemberDto(
     val relation: String? = null,
     val isSponsor: Boolean = false,
     val phone: String? = null,
+    val staysAfterGrace: Boolean? = null,
 )
 
 @Serializable
@@ -55,6 +56,7 @@ data class CircleDto(
     val plan: String,
     val members: List<CircleMemberDto>,
     val pendingRequests: List<JoinRequestDto>,
+    val planGraceUntil: String? = null,
 )
 
 @Serializable

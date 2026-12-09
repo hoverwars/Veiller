@@ -85,6 +85,15 @@ interface HealthRepository {
     suspend fun readToday(): HealthSnapshot
 }
 
+/** Suscripción Premium del círculo. Cada operación refresca el círculo para que la pantalla vea el resultado. */
+interface PlanRepository {
+    /** [purchaseToken] es el de un pago simulado ("sim_..."). */
+    suspend fun subscribe(circleId: String, purchaseToken: String): Result<Unit>
+    suspend fun cancel(circleId: String): Result<Unit>
+    suspend fun takeOver(circleId: String, purchaseToken: String): Result<Unit>
+    suspend fun keepMembers(circleId: String, userIds: List<String>): Result<Unit>
+}
+
 interface LocationRepository {
     /** Última posición del paciente; null cuando no hay (o el consentimiento está retirado). */
     suspend fun getLocation(circleId: String): Result<PatientLocation?>

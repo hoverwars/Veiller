@@ -16,6 +16,7 @@ import com.veiller.app.core.model.Zone
 import com.veiller.app.data.repository.AlertRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.LocationRepository
+import com.veiller.app.data.repository.PlanRepository
 import com.veiller.app.data.repository.ConsentRepository
 import com.veiller.app.data.repository.ElderRepository
 import com.veiller.app.data.repository.PatientRepository
@@ -178,4 +179,23 @@ class ApiLocationRepository(private val api: LocationApi) : LocationRepository {
 
     override suspend fun askForHelp(latitude: Double?, longitude: Double?, accuracyMeters: Int?): Result<Unit> =
         apiCall { api.askForHelp(AskForHelpBody(latitude, longitude, accuracyMeters)); Unit }
+}
+
+class ApiPlanRepository(private val api: PlanApi, private val circles: CircleRepository) : PlanRepository {
+    private val messages = mapOf(
+        402 to "No se pudo confirmar el pago",
+        403 to "Solo quien paga la suscripción puede cambiarla",
+        409 to "Esta acción ya no está disponible. Actualiza la pantalla",
+    )
+
+    private suspend fun <T> change(circleId: String, block: suspend () -> T): Result<Unit> =
+        apiCall(messages) { block() }.also { circles.refreshCircle(circleId) }.map { }
+
+    override suspend fun subscribe(circleId: String, purchaseToken: String) = change(circleId) { api.subscribe(circleId, PurchaseBody(purchaseToken)) }
+
+    override suspend fun cancel(circleId: String) = change(circleId) { api.cancel(circleId) }
+
+    override suspend fun takeOver(circleId: String, purchaseToken: String) = change(circleId) { api.takeOver(circleId, PurchaseBody(purchaseToken)) }
+
+    override suspend fun keepMembers(circleId: String, userIds: List<String>) = change(circleId) { api.keepMembers(circleId, KeepMembersBody(userIds)) }
 }

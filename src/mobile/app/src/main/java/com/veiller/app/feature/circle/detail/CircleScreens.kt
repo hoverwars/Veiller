@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -38,7 +39,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.veiller.app.core.designsystem.component.ChipTone
+import com.veiller.app.core.designsystem.component.BannerTone
+import com.veiller.app.core.designsystem.component.InfoBanner
 import com.veiller.app.core.designsystem.component.InitialsAvatar
+import com.veiller.app.core.designsystem.component.LinkButton
 import com.veiller.app.core.designsystem.component.PrimaryButton
 import com.veiller.app.core.designsystem.component.StatusChip
 import com.veiller.app.core.designsystem.component.VeillerCard
@@ -56,6 +60,10 @@ import com.veiller.app.core.ui.veillerViewModel
 import com.veiller.app.data.repository.AuthRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.PatientRepository
+import com.veiller.app.data.repository.PlanRepository
+import com.veiller.app.feature.premium.Billing
+import com.veiller.app.feature.premium.PlanText
+import com.veiller.app.feature.premium.SimulatedPaymentDialog
 import com.veiller.app.feature.circle.JoinRequestCard
 import com.veiller.app.feature.circle.displayName
 import com.veiller.app.feature.circle.planName
@@ -126,22 +134,26 @@ data class CircleUiState(
     val currentUserId: String? = null,
     val message: String? = null,
     val loadError: String? = null,
+    val busy: Boolean = false,
 ) {
     val isAdmin: Boolean get() = circle?.admin?.userId == currentUserId
+    val isSponsor: Boolean get() = circle?.sponsor?.userId == currentUserId
 }
 
 class CircleViewModel(
     handle: SavedStateHandle,
     private val circles: CircleRepository,
     auth: AuthRepository,
+    private val plans: PlanRepository,
 ) : ViewModel() {
     private val circleId = handle.toRoute<CircleDetailRoute>().circleId
     private val message = MutableStateFlow<String?>(null)
     private val loadError = MutableStateFlow<String?>(null)
+    private val busy = MutableStateFlow(false)
 
     val state: StateFlow<CircleUiState> =
-        combine(circles.observeCircle(circleId), auth.session, message, loadError) { circle, session, msg, error ->
-            CircleUiState(circle, session?.user?.id, msg, error)
+        combine(circles.observeCircle(circleId), auth.session, message, loadError, busy) { circle, session, msg, error, working ->
+            CircleUiState(circle, session?.user?.id, msg, error, working)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CircleUiState())
 
     fun refresh() = viewModelScope.launch {
@@ -161,6 +173,21 @@ class CircleViewModel(
         circles.removeMember(circleId, userId).onFailure { message.value = it.message }
     }
 
+    private fun planChange(success: String, action: suspend () -> Result<Unit>) = viewModelScope.launch {
+        if (busy.value) return@launch
+        busy.value = true
+        action().onSuccess { message.value = success }.onFailure { message.value = it.message }
+        busy.value = false
+    }
+
+    fun cancelSubscription() = planChange("Suscripción cancelada") { plans.cancel(circleId) }
+
+    fun reactivate(token: String) = planChange("Suscripción reactivada") { plans.subscribe(circleId, token) }
+
+    fun takeOver(token: String) = planChange("Ahora tú pagas la suscripción") { plans.takeOver(circleId, token) }
+
+    fun keepMembers(userIds: List<String>) = planChange("Listo, guardamos tu elección") { plans.keepMembers(circleId, userIds) }
+
     fun messageShown() {
         message.value = null
     }
@@ -173,7 +200,7 @@ fun CircleScreen(
     onOpenAlertRules: () -> Unit,
     onOpenConsents: (String) -> Unit,
 ) {
-    val viewModel = veillerViewModel { c, handle -> CircleViewModel(handle, c.circleRepository, c.authRepository) }
+    val viewModel = veillerViewModel { c, handle -> CircleViewModel(handle, c.circleRepository, c.authRepository, c.planRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LifecycleResumeEffect(Unit) {
@@ -193,6 +220,10 @@ fun CircleScreen(
         onOpenAlertRules = onOpenAlertRules,
         onOpenConsents = { state.circle?.let { onOpenConsents(it.id) } },
         snackbarHostState = snackbar,
+        onCancelSubscription = viewModel::cancelSubscription,
+        onReactivate = viewModel::reactivate,
+        onTakeOver = viewModel::takeOver,
+        onKeepMembers = viewModel::keepMembers,
     )
 }
 
@@ -207,6 +238,10 @@ fun CircleContent(
     onOpenAlertRules: () -> Unit,
     onOpenConsents: () -> Unit,
     snackbarHostState: SnackbarHostState? = null,
+    onCancelSubscription: () -> Unit = {},
+    onReactivate: (String) -> Unit = {},
+    onTakeOver: (String) -> Unit = {},
+    onKeepMembers: (List<String>) -> Unit = {},
 ) {
     val circle = state.circle
     val ownerFirstName = circle?.owner?.fullName?.substringBefore(' ').orEmpty()
@@ -217,7 +252,19 @@ fun CircleContent(
             else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             return@VeillerScreen
         }
-        PlanCard(circle, onUpgrade)
+        PlanCard(circle, onUpgrade, canCancel = state.isSponsor && !circle.inGrace, onCancel = onCancelSubscription)
+        if (circle.inGrace) {
+            Spacer(Modifier.height(12.dp))
+            GraceCard(
+                circle = circle,
+                isSponsor = state.isSponsor,
+                canChoose = state.isAdmin,
+                busy = state.busy,
+                onReactivate = onReactivate,
+                onTakeOver = onTakeOver,
+                onKeepMembers = onKeepMembers,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Text("Miembros", style = MaterialTheme.typography.labelMedium, color = VeillerColors.TextSecondary)
         Spacer(Modifier.height(8.dp))
@@ -250,7 +297,17 @@ fun CircleContent(
 }
 
 @Composable
-private fun PlanCard(circle: Circle, onUpgrade: () -> Unit) {
+private fun PlanCard(circle: Circle, onUpgrade: () -> Unit, canCancel: Boolean = false, onCancel: () -> Unit = {}) {
+    var confirmCancel by remember { mutableStateOf(false) }
+    if (confirmCancel) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false },
+            title = { Text("¿Cancelar la suscripción?") },
+            text = { Text("El círculo seguirá Premium unos días para que otro cuidador pueda asumir el pago. Después solo podrán quedarse 2 cuidadores.") },
+            confirmButton = { TextButton(onClick = { confirmCancel = false; onCancel() }) { Text("Cancelar suscripción", color = VeillerColors.Danger) } },
+            dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text("Volver") } },
+        )
+    }
     VeillerCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(circle.plan.planName(), style = MaterialTheme.typography.titleMedium)
@@ -262,6 +319,85 @@ private fun PlanCard(circle: Circle, onUpgrade: () -> Unit) {
         if (circle.plan == PlanTier.FREE) {
             Spacer(Modifier.height(12.dp))
             PrimaryButton("Mejorar a Premium", onClick = onUpgrade)
+        }
+        if (canCancel) {
+            Spacer(Modifier.height(4.dp))
+            LinkButton("Cancelar suscripción", onClick = { confirmCancel = true })
+        }
+    }
+}
+
+/** C3 · Suscripción cancelada: quién se queda, y cómo seguir pagando. */
+@Composable
+private fun GraceCard(
+    circle: Circle,
+    isSponsor: Boolean,
+    canChoose: Boolean,
+    busy: Boolean,
+    onReactivate: (String) -> Unit,
+    onTakeOver: (String) -> Unit,
+    onKeepMembers: (List<String>) -> Unit,
+) {
+    var paying by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
+    val until = circle.planGraceUntil?.let { PlanText.untilDate(it) }.orEmpty()
+    val caregivers = circle.caregivers
+    val limit = PlanTier.FREE.maxCaregivers
+
+    if (paying) {
+        SimulatedPaymentDialog(
+            billing = Billing.MONTHLY,
+            busy = busy,
+            onConfirm = { token -> paying = false; if (isSponsor) onReactivate(token) else onTakeOver(token) },
+            onDismiss = { paying = false },
+        )
+    }
+    if (choosing) {
+        var selected by remember { mutableStateOf(caregivers.filter { it.staysAfterGrace == true }.map { it.userId }.toSet()) }
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text("¿Quién se queda?") },
+            text = {
+                Column {
+                    Text("El plan gratuito admite $limit cuidadores.", style = MaterialTheme.typography.bodySmall)
+                    caregivers.forEach { member ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(
+                                checked = member.userId in selected,
+                                onCheckedChange = { selected = PlanText.toggleKept(selected, member.userId, limit) },
+                            )
+                            Text(member.fullName)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = selected.isNotEmpty(), onClick = { choosing = false; onKeepMembers(selected.toList()) }) { Text("Guardar") }
+            },
+            dismissButton = { TextButton(onClick = { choosing = false }) { Text("Cancelar") } },
+        )
+    }
+    InfoBanner(
+        title = "La suscripción fue cancelada",
+        body = "${circle.sponsor?.fullName ?: "El sponsor"} canceló el pago. El círculo sigue Premium hasta el $until; " +
+            "después solo $limit cuidadores podrán quedarse.",
+        tone = BannerTone.Warning,
+    ) {
+        Spacer(Modifier.height(8.dp))
+        Text("¿Quién deja el círculo?", style = MaterialTheme.typography.labelLarge)
+        caregivers.forEach { member ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(member.fullName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                if (member.staysAfterGrace != null) {
+                    StatusChip(if (member.staysAfterGrace) "Se mantiene" else "Sale", tone = if (member.staysAfterGrace) ChipTone.Success else ChipTone.Warning)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(if (isSponsor) "Reactivar suscripción" else "Asumir suscripción", onClick = { paying = true }, enabled = !busy)
+        if (canChoose) {
+            Spacer(Modifier.height(4.dp))
+            LinkButton("Elegir cuidadores", onClick = { choosing = true })
         }
     }
 }
