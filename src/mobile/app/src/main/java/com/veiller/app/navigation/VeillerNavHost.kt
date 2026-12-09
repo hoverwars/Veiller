@@ -37,6 +37,7 @@ import com.veiller.app.feature.caregiver.alerts.AlertDetailScreen
 import com.veiller.app.feature.caregiver.alerts.AlertRulesScreen
 import com.veiller.app.feature.caregiver.alerts.AlertsScreen
 import com.veiller.app.feature.caregiver.history.HistoryScreen
+import com.veiller.app.feature.caregiver.location.LocationScreen
 import com.veiller.app.feature.caregiver.home.CaregiverHomeScreen
 import com.veiller.app.feature.caregiver.patient.PatientDetailScreen
 import com.veiller.app.feature.circle.detail.CircleScreen
@@ -177,10 +178,12 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>, pendingAlert:
                 PatientDetailScreen(
                     onBack = { nav.popBackStack() },
                     onOpenHistory = { nav.navigate(HistoryRoute(it)) },
+                    onOpenLocation = { nav.navigate(LocationRoute(it)) },
                     onOpenCircle = { nav.navigate(CircleDetailRoute(it)) },
                     onOpenAlert = { circleId, alertId -> nav.navigate(AlertDetailRoute(circleId, alertId)) },
                 )
             }
+            composable<LocationRoute> { LocationScreen(onBack = { nav.popBackStack() }) }
             composable<HistoryRoute> {
                 HistoryScreen(onBack = { nav.popBackStack() }, onOpenPremium = { nav.comingSoon("Veiller Premium") })
             }

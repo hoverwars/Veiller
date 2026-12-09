@@ -71,7 +71,12 @@ import com.veiller.app.data.repository.AuthRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.ElderRepository
 import com.veiller.app.data.repository.ConsentRepository
+import com.veiller.app.data.location.LocationGateway
 import com.veiller.app.data.repository.HealthRepository
+import com.veiller.app.data.repository.LocationRepository
+import com.veiller.app.core.designsystem.component.BannerTone
+import com.veiller.app.core.designsystem.component.InfoBanner
+import com.veiller.app.core.designsystem.component.PrimaryButton
 import com.veiller.app.data.sync.HealthSyncScheduler
 import com.veiller.app.data.sync.ScreenTimeSource
 import com.veiller.app.feature.health.UsageAccessBanner
@@ -105,11 +110,18 @@ data class ElderHomeUiState(
     val consentedOptional: Set<HealthDataType> = emptySet(),
     /** Falta el acceso especial a datos de uso (tiempo en pantalla). */
     val usageAccessMissing: Boolean = false,
+    /** La ubicación solo se envía con la app cerrada si el permiso es "todo el tiempo". */
+    val locationPermission: LocationPermission = LocationPermission.NONE,
+    val helpDialog: Boolean = false,
+    val sendingHelp: Boolean = false,
+    val helpMessage: String? = null,
 ) {
     /** Tipos sin permiso según la última lectura (p. ej. un elder que inició sesión en un teléfono nuevo). */
     val missingHealth: Set<HealthDataType>
         get() = health?.missing.orEmpty().filterTo(mutableSetOf()) { it.required || it in consentedOptional }
 }
+
+enum class LocationPermission { NONE, WHILE_IN_USE, ALWAYS }
 
 class ElderHomeViewModel(
     private val auth: AuthRepository,
@@ -119,6 +131,8 @@ class ElderHomeViewModel(
     private val consents: ConsentRepository,
     private val screenTime: ScreenTimeSource,
     private val sync: HealthSyncScheduler,
+    private val locations: LocationRepository,
+    private val gateway: LocationGateway,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ElderHomeUiState())
     val state: StateFlow<ElderHomeUiState> = _state
@@ -128,7 +142,31 @@ class ElderHomeViewModel(
         refreshHealth()
         // Cada vez que se abre la pantalla se sube lo último sin esperar al ciclo de 15 minutos.
         sync.syncNow()
-        _state.update { it.copy(usageAccessMissing = !screenTime.hasAccess()) }
+        _state.update { it.copy(usageAccessMissing = !screenTime.hasAccess(), locationPermission = locationPermission()) }
+    }
+
+    fun locationPermission() = when {
+        !gateway.hasForegroundPermission -> LocationPermission.NONE
+        !gateway.hasBackgroundPermission -> LocationPermission.WHILE_IN_USE
+        else -> LocationPermission.ALWAYS
+    }
+
+    fun onLocationPermissionResult() = _state.update { it.copy(locationPermission = locationPermission()) }
+
+    fun askToConfirmHelp(show: Boolean) = _state.update { it.copy(helpDialog = show) }
+
+    fun helpMessageShown() = _state.update { it.copy(helpMessage = null) }
+
+    /** Avisa a los cuidadores con la posición actual si hay permiso (si no, solo el aviso). */
+    fun sendHelp() {
+        if (_state.value.sendingHelp) return
+        _state.update { it.copy(helpDialog = false, sendingHelp = true) }
+        viewModelScope.launch {
+            val position = gateway.current()
+            locations.askForHelp(position?.latitude, position?.longitude, position?.accuracyMeters)
+                .onSuccess { _state.update { it.copy(sendingHelp = false, helpMessage = "Avisamos a tus cuidadores") } }
+                .onFailure { e -> _state.update { it.copy(sendingHelp = false, helpMessage = e.message ?: "No se pudo avisar. Llama a tus cuidadores") } }
+        }
     }
 
     fun approve(requestId: String) = review { circleId -> circles.approveRequest(circleId, requestId) }
@@ -191,7 +229,7 @@ fun ElderHomeScreen(onOpenPermissions: () -> Unit, onLoggedOut: () -> Unit) {
     val viewModel = veillerViewModel { c, _ ->
         ElderHomeViewModel(
             c.authRepository, c.elderRepository, c.circleRepository, c.healthRepository,
-            c.consentRepository, c.screenTimeSource, c.healthSyncScheduler,
+            c.consentRepository, c.screenTimeSource, c.healthSyncScheduler, c.locationRepository, c.locationGateway,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -208,8 +246,35 @@ fun ElderHomeScreen(onOpenPermissions: () -> Unit, onLoggedOut: () -> Unit) {
         }
     }
     LaunchedEffect(state.loggedOut) { if (state.loggedOut) onLoggedOut() }
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    LaunchedEffect(state.helpMessage) {
+        state.helpMessage?.let { snackbar.showSnackbar(it); viewModel.helpMessageShown() }
+    }
+    // Android 11+ pide "todo el tiempo" en un segundo paso, separado del permiso mientras se usa la app.
+    val requestBackground = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { viewModel.onLocationPermissionResult() }
+    val requestForeground = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        viewModel.onLocationPermissionResult()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && viewModel.locationPermission() == LocationPermission.WHILE_IN_USE) {
+            requestBackground.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        }
+    }
     ElderHomeContent(
         state = state,
+        snackbarHostState = snackbar,
+        onRequestLocation = {
+            if (state.locationPermission == LocationPermission.NONE) {
+                requestForeground.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+            } else {
+                requestBackground.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            }
+        },
+        onAskHelp = { viewModel.askToConfirmHelp(true) },
+        onConfirmHelp = viewModel::sendHelp,
+        onDismissHelp = { viewModel.askToConfirmHelp(false) },
         onCall = { context.dial(it) },
         onOpenPermissions = onOpenPermissions,
         onRefreshHealth = viewModel::refreshHealth,
@@ -230,7 +295,21 @@ fun ElderHomeContent(
     onLogout: () -> Unit,
     onApprove: (String) -> Unit = {},
     onReject: (String) -> Unit = {},
+    snackbarHostState: androidx.compose.material3.SnackbarHostState? = null,
+    onRequestLocation: () -> Unit = {},
+    onAskHelp: () -> Unit = {},
+    onConfirmHelp: () -> Unit = {},
+    onDismissHelp: () -> Unit = {},
 ) {
+    if (state.helpDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismissHelp,
+            title = { Text("¿Avisar a tus cuidadores?") },
+            text = { Text("Les enviaremos una alerta urgente con tu ubicación. Si es una emergencia, llama también al 123.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = onConfirmHelp) { Text("Sí, avisar") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = onDismissHelp) { Text("Cancelar") } },
+        )
+    }
     var menuOpen by remember { mutableStateOf(false) }
     VeillerScreen(
         title = "Hola, ${state.firstName}",
@@ -242,7 +321,15 @@ fun ElderHomeContent(
                 }
             }
         },
-        bottomBar = { LinkButton("Mis permisos", onClick = onOpenPermissions) },
+        snackbarHostState = snackbarHostState,
+        bottomBar = {
+            PrimaryButton(
+                if (state.sendingHelp) "Avisando…" else "Avisar a mis cuidadores",
+                onClick = onAskHelp,
+                enabled = !state.sendingHelp,
+            )
+            LinkButton("Mis permisos", onClick = onOpenPermissions)
+        },
     ) {
         val home = state.home
         state.error?.let {
@@ -272,6 +359,18 @@ fun ElderHomeContent(
         val missing = state.missingHealth
         if (missing.isNotEmpty()) {
             MissingHealthAccessBanner(missing, onGrant = { onGrantHealth(missing) })
+            Spacer(Modifier.height(12.dp))
+        }
+        if (state.locationPermission != LocationPermission.ALWAYS) {
+            InfoBanner(
+                title = "Permite la ubicación",
+                body = if (state.locationPermission == LocationPermission.NONE) {
+                    "Tus cuidadores podrán ver dónde estás si lo necesitas. Solo la comparten ellos."
+                } else {
+                    "Elige \"Permitir todo el tiempo\" para que funcione con la app cerrada."
+                },
+                tone = BannerTone.Warning,
+            ) { LinkButton("Permitir ›", onClick = onRequestLocation) }
             Spacer(Modifier.height(12.dp))
         }
         if (state.usageAccessMissing) {

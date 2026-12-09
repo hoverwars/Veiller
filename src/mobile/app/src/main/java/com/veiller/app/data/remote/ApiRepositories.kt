@@ -10,9 +10,12 @@ import com.veiller.app.core.model.ElderHome
 import com.veiller.app.core.model.HistoryRange
 import com.veiller.app.core.model.InviteCode
 import com.veiller.app.core.model.PatientHistory
+import com.veiller.app.core.model.PatientLocation
 import com.veiller.app.core.model.PatientSummary
+import com.veiller.app.core.model.Zone
 import com.veiller.app.data.repository.AlertRepository
 import com.veiller.app.data.repository.CircleRepository
+import com.veiller.app.data.repository.LocationRepository
 import com.veiller.app.data.repository.ConsentRepository
 import com.veiller.app.data.repository.ElderRepository
 import com.veiller.app.data.repository.PatientRepository
@@ -158,4 +161,21 @@ class ApiAlertRepository(private val api: AlertsApi) : AlertRepository {
             api.saveRules(circleId, SaveRulesBody(rules.map { SaveRuleItem(it.type.wire, it.enabled, it.threshold) }))
                 .rules.mapNotNull { it.toModel() }
         }
+}
+
+class ApiLocationRepository(private val api: LocationApi) : LocationRepository {
+    override suspend fun getLocation(circleId: String): Result<PatientLocation?> =
+        apiCall { api.latest(circleId).takeIf { it.code() != 204 }?.body()?.toModel() }
+
+    override suspend fun setZone(circleId: String, zone: Zone): Result<Unit> =
+        apiCall(mapOf(403 to "Solo el administrador puede cambiar la zona")) {
+            api.setZone(circleId, SetZoneBody(zone.latitude, zone.longitude, zone.radiusMeters, zone.label))
+            Unit
+        }
+
+    override suspend fun clearZone(circleId: String): Result<Unit> =
+        apiCall(mapOf(403 to "Solo el administrador puede cambiar la zona")) { api.clearZone(circleId) }
+
+    override suspend fun askForHelp(latitude: Double?, longitude: Double?, accuracyMeters: Int?): Result<Unit> =
+        apiCall { api.askForHelp(AskForHelpBody(latitude, longitude, accuracyMeters)); Unit }
 }

@@ -4,6 +4,8 @@ import com.veiller.app.core.model.Alert
 import com.veiller.app.core.model.AlertResolution
 import com.veiller.app.core.model.AlertRule
 import com.veiller.app.core.model.Circle
+import com.veiller.app.core.model.PatientLocation
+import com.veiller.app.core.model.Zone
 import com.veiller.app.core.model.CirclePreview
 import com.veiller.app.core.model.ConsentItem
 import com.veiller.app.core.model.ElderHome
@@ -81,6 +83,15 @@ interface HealthRepository {
     suspend fun missingPermissions(types: Collection<HealthDataType>): Set<HealthDataType>
 
     suspend fun readToday(): HealthSnapshot
+}
+
+interface LocationRepository {
+    /** Última posición del paciente; null cuando no hay (o el consentimiento está retirado). */
+    suspend fun getLocation(circleId: String): Result<PatientLocation?>
+    suspend fun setZone(circleId: String, zone: Zone): Result<Unit>
+    suspend fun clearZone(circleId: String): Result<Unit>
+    /** El adulto mayor pide ayuda; [position] se adjunta si hay permiso. */
+    suspend fun askForHelp(latitude: Double?, longitude: Double?, accuracyMeters: Int?): Result<Unit>
 }
 
 interface AlertRepository {

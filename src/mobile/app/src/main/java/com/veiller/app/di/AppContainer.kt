@@ -5,9 +5,14 @@ import com.veiller.app.core.model.Role
 import com.veiller.app.data.health.HealthConnectGateway
 import com.veiller.app.data.health.HealthConnectRepository
 import com.veiller.app.data.remote.ApiAlertRepository
+import com.veiller.app.data.location.LocationGateway
+import com.veiller.app.data.location.LocationSyncEngine
+import com.veiller.app.data.location.LocationSyncScheduler
 import com.veiller.app.data.push.PushAlert
 import com.veiller.app.data.push.PushTokenManager
 import com.veiller.app.data.remote.ApiAuthRepository
+import com.veiller.app.data.remote.ApiLocationRepository
+import com.veiller.app.data.repository.LocationRepository
 import com.veiller.app.data.remote.ApiCircleRepository
 import com.veiller.app.data.remote.ApiClient
 import com.veiller.app.data.remote.ApiConsentRepository
@@ -38,6 +43,11 @@ class AppContainer(context: Context) {
     private val circles = ApiCircleRepository(api.circlesApi)
     private val patients = ApiPatientRepository(api.patientsApi)
     private val alertsRepo = ApiAlertRepository(api.alertsApi)
+
+    val locationGateway = LocationGateway(context.applicationContext)
+    val locationRepository: LocationRepository = ApiLocationRepository(api.locationApi)
+    val locationSyncScheduler = LocationSyncScheduler(context.applicationContext)
+    val locationSyncEngine = LocationSyncEngine(locationGateway, api.locationApi)
 
     val pushTokens = PushTokenManager(context.applicationContext, api.alertsApi)
 
@@ -83,7 +93,13 @@ class AppContainer(context: Context) {
         // El teléfono del adulto mayor envía sus datos de salud mientras haya sesión; los demás no suben nada.
         MainScope().launch {
             sessionStore.session.map { it?.takeIf { s -> s.onboardingCompleted }?.user?.role }.distinctUntilChanged().collect { role ->
-                if (role == Role.ELDER) healthSyncScheduler.schedule() else healthSyncScheduler.cancel()
+                if (role == Role.ELDER) {
+                    healthSyncScheduler.schedule()
+                    locationSyncScheduler.schedule()
+                } else {
+                    healthSyncScheduler.cancel()
+                    locationSyncScheduler.cancel()
+                }
             }
         }
     }

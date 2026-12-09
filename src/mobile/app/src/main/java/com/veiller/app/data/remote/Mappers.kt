@@ -19,7 +19,9 @@ import com.veiller.app.core.model.JoinRequest
 import com.veiller.app.core.model.MemberRole
 import com.veiller.app.core.model.PatientHistory
 import com.veiller.app.core.model.PatientSummary
+import com.veiller.app.core.model.PatientLocation
 import com.veiller.app.core.model.PlanTier
+import com.veiller.app.core.model.Zone
 import com.veiller.app.core.model.WatchStatus
 import java.time.OffsetDateTime
 
@@ -94,6 +96,13 @@ fun ElderHomeDto.toModel() = ElderHome(
     lastSendMinutesAgo,
     WatchStatus(watch.connected, watch.batteryPercent),
     caregivers.map { it.toModel() },
+)
+
+// ---- Ubicación ----
+
+fun PatientLocationDto.toModel() = PatientLocation(
+    latitude, longitude, accuracyMeters, OffsetDateTime.parse(recordedAt).toInstant(), ageMinutes,
+    zone?.let { Zone(it.latitude, it.longitude, it.radiusMeters, it.label) }, insideZone, distanceFromZoneMeters,
 )
 
 // ---- Alertas ----

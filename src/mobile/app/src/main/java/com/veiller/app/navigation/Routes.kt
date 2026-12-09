@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 @Serializable object CaregiverHomeRoute
 @Serializable data class PatientDetailRoute(val circleId: String)
 @Serializable data class HistoryRoute(val circleId: String)
+@Serializable data class LocationRoute(val circleId: String)
 @Serializable object AlertsRoute
 @Serializable data class AlertRulesRoute(val circleId: String)
 @Serializable data class AlertDetailRoute(val circleId: String, val alertId: String)

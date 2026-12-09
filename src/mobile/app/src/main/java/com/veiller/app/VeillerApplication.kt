@@ -10,5 +10,11 @@ class VeillerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // OpenStreetMap: identifica la app ante el servidor de teselas y guarda su caché en la memoria privada.
+        org.osmdroid.config.Configuration.getInstance().apply {
+            userAgentValue = packageName
+            osmdroidBasePath = java.io.File(cacheDir, "osmdroid")
+            osmdroidTileCache = java.io.File(cacheDir, "osmdroid/tiles")
+        }
     }
 }

@@ -1,6 +1,15 @@
 package com.veiller.app.feature.caregiver.patient
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
+import com.veiller.app.core.designsystem.component.VeillerCard
+import com.veiller.app.core.model.PatientLocation
+import com.veiller.app.data.repository.LocationRepository
+import com.veiller.app.feature.caregiver.location.LocationText
+import com.veiller.app.feature.caregiver.location.OsmMap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -59,6 +68,7 @@ class PatientDetailViewModel(
     handle: SavedStateHandle,
     private val patients: PatientRepository,
     private val alerts: AlertRepository,
+    private val locations: LocationRepository,
 ) : ViewModel() {
     val circleId = handle.toRoute<PatientDetailRoute>().circleId
     private val _patient = MutableStateFlow<PatientSummary?>(null)
@@ -71,8 +81,13 @@ class PatientDetailViewModel(
         alerts.observeAlerts().map { list -> list.orEmpty().filter { it.circleId == circleId } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _location = MutableStateFlow<PatientLocation?>(null)
+    val location: StateFlow<PatientLocation?> = _location
+
     fun refresh() = viewModelScope.launch {
         _error.value = null
+        // La ubicación es opcional: sin ella la ficha se muestra igual.
+        locations.getLocation(circleId).onSuccess { _location.value = it }
         patients.getPatient(circleId)
             .onSuccess { _patient.value = it }
             .onFailure { _error.value = it.message }
@@ -85,13 +100,15 @@ class PatientDetailViewModel(
 fun PatientDetailScreen(
     onBack: () -> Unit,
     onOpenHistory: (String) -> Unit,
+    onOpenLocation: (String) -> Unit,
     onOpenCircle: (String) -> Unit,
     onOpenAlert: (circleId: String, alertId: String) -> Unit,
 ) {
-    val viewModel = veillerViewModel { c, handle -> PatientDetailViewModel(handle, c.patientRepository, c.alertRepository) }
+    val viewModel = veillerViewModel { c, handle -> PatientDetailViewModel(handle, c.patientRepository, c.alertRepository, c.locationRepository) }
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val alerts by viewModel.circleAlerts.collectAsStateWithLifecycle()
+    val location by viewModel.location.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose { }
@@ -99,6 +116,8 @@ fun PatientDetailScreen(
     PatientDetailContent(
         patient = patient,
         alerts = alerts,
+        location = location,
+        onOpenLocation = { onOpenLocation(viewModel.circleId) },
         error = error,
         onBack = onBack,
         onOpenAlert = { alert -> onOpenAlert(alert.circleId, alert.id) },
@@ -116,6 +135,8 @@ fun PatientDetailContent(
     error: String? = null,
     alerts: List<Alert> = emptyList(),
     onOpenAlert: (Alert) -> Unit = {},
+    location: PatientLocation? = null,
+    onOpenLocation: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     VeillerScreen(
@@ -164,6 +185,27 @@ fun PatientDetailContent(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard("SpO₂", patient.spo2Percent?.toString() ?: "—", Modifier.weight(1f), unit = patient.spo2Percent?.let { "%" }, state = PatientStatus.spo2(patient, alerts).chip())
             MetricCard("Presión", patient.bloodPressure ?: "—", Modifier.weight(1f), state = PatientStatus.bloodPressure(patient, alerts).chip())
+        }
+        Spacer(Modifier.height(12.dp))
+        LocationCard(location, onOpenLocation)
+    }
+}
+
+@Composable
+private fun LocationCard(location: PatientLocation?, onOpen: () -> Unit) {
+    VeillerCard(onClick = onOpen) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Ubicación", style = MaterialTheme.typography.titleMedium)
+            Text("Ver mapa ›", style = MaterialTheme.typography.labelLarge, color = VeillerColors.Primary)
+        }
+        Spacer(Modifier.height(8.dp))
+        if (location == null) {
+            Text("Sin ubicación todavía.", style = MaterialTheme.typography.bodySmall, color = VeillerColors.TextSecondary)
+        } else {
+            OsmMap(location, Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)), interactive = false, zoom = 15.0)
+            Spacer(Modifier.height(8.dp))
+            Text(LocationText.freshness(location), style = MaterialTheme.typography.bodySmall, color = VeillerColors.TextSecondary)
+            LocationText.zoneStatus(location)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }

@@ -202,3 +202,18 @@ data class AlertRule(
     val threshold: Int,
     val unit: String,
 )
+
+/** Zona habitual del paciente (centro + radio). */
+data class Zone(val latitude: Double, val longitude: Double, val radiusMeters: Int, val label: String?)
+
+/** Última posición conocida de un paciente y su relación con la zona habitual. */
+data class PatientLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Int?,
+    val recordedAt: Instant,
+    val ageMinutes: Int,
+    val zone: Zone?,
+    val insideZone: Boolean?,
+    val distanceFromZoneMeters: Int?,
+)
