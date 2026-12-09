@@ -21,7 +21,11 @@ class HealthConnectRepository(
 
     override fun availability(): HealthAvailability = HealthRecordMappers.availability(gateway.sdkStatus())
 
-    override fun permissionsFor(types: Collection<HealthDataType>): Set<String> = HealthPermissions.forTypes(types)
+    override fun permissionsFor(types: Collection<HealthDataType>): Set<String> {
+        val permissions = HealthPermissions.forTypes(types)
+        // El envío periódico lee con la app cerrada: hace falta el permiso de lectura en segundo plano (si el teléfono lo soporta).
+        return if (permissions.isNotEmpty() && gateway.backgroundReadSupported()) permissions + HealthPermissions.BACKGROUND_READ else permissions
+    }
 
     override suspend fun missingPermissions(types: Collection<HealthDataType>): Set<HealthDataType> {
         val granted = if (availability() == HealthAvailability.AVAILABLE) grantedOrNull() else null

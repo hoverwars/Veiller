@@ -370,3 +370,21 @@ Agreed with architecture on 2026-11-01:
    An endpoint for that is not part of v1.
 2. Who reads the data (caregivers) and how is blocked until the backend has circles and
    memberships.
+
+## Schema version 2 (second delivery)
+
+`schemaVersion` may be `1` or `2`. Version 2 adds three optional blocks; a version 1 client keeps working.
+
+| Field | Item | Key (last value wins) | Limits |
+|---|---|---|---|
+| `spo2Samples` | `{ time, percent }` | `(elderId, time)` | percent 1–100 |
+| `bloodPressureSamples` | `{ time, systolic, diastolic }` | `(elderId, time)` | systolic 40–300, diastolic 20–200, diastolic < systolic |
+| `screenTimeDays` | `{ date: "yyyy-MM-dd", minutes }` | `(elderId, date)` | minutes 0–1440, date inside the retention window and not past tomorrow |
+
+`accepted` and `rejected` gain the matching counters/lists (`spo2Samples`, `bloodPressureSamples`, `screenTimeDays`).
+A bad value is rejected with `VALUE_OUT_OF_RANGE`; the other reasons are the ones of version 1.
+Consents are applied when the data is read (caregiver summary), not when it is stored.
+
+Client (Android): `HealthSyncWorker` runs every ~15 minutes (and when the elder home opens) and re-reads the window
+since the last success minus 6 hours (3 days the first time), then posts it. A heart rate request carries at most 4000
+samples, so a long window is split into several requests. ECG and the watch battery are not available from Health Connect.

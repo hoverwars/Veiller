@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.okhttp.logging)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.play.services.code.scanner)
     implementation(libs.androidx.health.connect.client)
     testImplementation(libs.junit)

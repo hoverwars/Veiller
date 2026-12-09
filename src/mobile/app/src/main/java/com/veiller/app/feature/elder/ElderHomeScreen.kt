@@ -70,7 +70,11 @@ import com.veiller.app.data.health.StepsReading
 import com.veiller.app.data.repository.AuthRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.ElderRepository
+import com.veiller.app.data.repository.ConsentRepository
 import com.veiller.app.data.repository.HealthRepository
+import com.veiller.app.data.sync.HealthSyncScheduler
+import com.veiller.app.data.sync.ScreenTimeSource
+import com.veiller.app.feature.health.UsageAccessBanner
 import com.veiller.app.feature.circle.JoinRequestCard
 import com.veiller.app.feature.health.HealthAvailabilityBanner
 import com.veiller.app.feature.health.MissingHealthAccessBanner
@@ -97,10 +101,14 @@ data class ElderHomeUiState(
     val error: String? = null,
     /** El círculo propio; null si aún no existe o no se pudo cargar. */
     val circle: Circle? = null,
+    /** Tipos opcionales (SpO₂, presión) que el adulto mayor aceptó compartir: solo esos cuentan como "falta permiso". */
+    val consentedOptional: Set<HealthDataType> = emptySet(),
+    /** Falta el acceso especial a datos de uso (tiempo en pantalla). */
+    val usageAccessMissing: Boolean = false,
 ) {
     /** Tipos sin permiso según la última lectura (p. ej. un elder que inició sesión en un teléfono nuevo). */
     val missingHealth: Set<HealthDataType>
-        get() = health?.missing.orEmpty()
+        get() = health?.missing.orEmpty().filterTo(mutableSetOf()) { it.required || it in consentedOptional }
 }
 
 class ElderHomeViewModel(
@@ -108,6 +116,9 @@ class ElderHomeViewModel(
     private val elder: ElderRepository,
     private val circles: CircleRepository,
     private val health: HealthRepository,
+    private val consents: ConsentRepository,
+    private val screenTime: ScreenTimeSource,
+    private val sync: HealthSyncScheduler,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ElderHomeUiState())
     val state: StateFlow<ElderHomeUiState> = _state
@@ -115,6 +126,9 @@ class ElderHomeViewModel(
     fun refresh() {
         viewModelScope.launch { load() }
         refreshHealth()
+        // Cada vez que se abre la pantalla se sube lo último sin esperar al ciclo de 15 minutos.
+        sync.syncNow()
+        _state.update { it.copy(usageAccessMissing = !screenTime.hasAccess()) }
     }
 
     fun approve(requestId: String) = review { circleId -> circles.approveRequest(circleId, requestId) }
@@ -134,6 +148,10 @@ class ElderHomeViewModel(
         elder.getHome()
             .onSuccess { home -> _state.update { it.copy(home = home) } }
             .onFailure { e -> _state.update { it.copy(error = e.message) } }
+        consents.getConsents().onSuccess { items ->
+            val optional = items.filter { it.granted && !it.type.required }.mapTo(mutableSetOf()) { it.type }
+            _state.update { it.copy(consentedOptional = optional) }
+        }
         // Sin círculo (onboarding sin terminar) no hay solicitudes que mostrar.
         circles.ownCircleId().onSuccess { id ->
             circles.refreshCircle(id)
@@ -171,7 +189,10 @@ class ElderHomeViewModel(
 @Composable
 fun ElderHomeScreen(onOpenPermissions: () -> Unit, onLoggedOut: () -> Unit) {
     val viewModel = veillerViewModel { c, _ ->
-        ElderHomeViewModel(c.authRepository, c.elderRepository, c.circleRepository, c.healthRepository)
+        ElderHomeViewModel(
+            c.authRepository, c.elderRepository, c.circleRepository, c.healthRepository,
+            c.consentRepository, c.screenTimeSource, c.healthSyncScheduler,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -251,6 +272,10 @@ fun ElderHomeContent(
         val missing = state.missingHealth
         if (missing.isNotEmpty()) {
             MissingHealthAccessBanner(missing, onGrant = { onGrantHealth(missing) })
+            Spacer(Modifier.height(12.dp))
+        }
+        if (state.usageAccessMissing) {
+            UsageAccessBanner()
             Spacer(Modifier.height(12.dp))
         }
         StatusCard(home.lastSendMinutesAgo, home.watch.connected)

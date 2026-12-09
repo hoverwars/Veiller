@@ -76,6 +76,27 @@ fun HealthAvailabilityBanner(availability: HealthAvailability, modifier: Modifie
     }
 }
 
+/** Pide el acceso especial a "datos de uso", necesario para el tiempo en pantalla (no es un permiso normal). */
+@Composable
+fun UsageAccessBanner(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    InfoBanner(
+        title = "Activa el acceso a datos de uso",
+        body = "Para contar tu tiempo en el teléfono, busca Veiller en la lista y activa \"Permitir acceso\".",
+        tone = BannerTone.Warning,
+        modifier = modifier,
+    ) {
+        Spacer(Modifier.height(12.dp))
+        PrimaryButton("Abrir ajustes", onClick = {
+            try {
+                context.startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                // Sin pantalla de ajustes de uso no hay nada que abrir.
+            }
+        })
+    }
+}
+
 /** Aviso de permisos de Health Connect que faltan, con acceso a concederlos. */
 @Composable
 fun MissingHealthAccessBanner(

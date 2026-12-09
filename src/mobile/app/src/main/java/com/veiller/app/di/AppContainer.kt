@@ -1,6 +1,7 @@
 package com.veiller.app.di
 
 import android.content.Context
+import com.veiller.app.core.model.Role
 import com.veiller.app.data.health.HealthConnectGateway
 import com.veiller.app.data.health.HealthConnectRepository
 import com.veiller.app.data.remote.ApiAuthRepository
@@ -16,6 +17,10 @@ import com.veiller.app.data.repository.ElderRepository
 import com.veiller.app.data.repository.HealthRepository
 import com.veiller.app.data.repository.PatientRepository
 import com.veiller.app.data.session.SessionStore
+import com.veiller.app.data.sync.HealthSyncEngine
+import com.veiller.app.data.sync.HealthSyncScheduler
+import com.veiller.app.data.sync.SyncStateStore
+import com.veiller.app.data.sync.UsageStatsScreenTime
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -33,7 +38,19 @@ class AppContainer(context: Context) {
     val patientRepository: PatientRepository = patients
     val consentRepository: ConsentRepository = ApiConsentRepository(api.consentsApi)
     val elderRepository: ElderRepository = ApiElderRepository(api.elderApi)
-    val healthRepository: HealthRepository = HealthConnectRepository(HealthConnectGateway(context))
+    private val healthGateway = HealthConnectGateway(context)
+    val healthRepository: HealthRepository = HealthConnectRepository(healthGateway)
+    val screenTimeSource = UsageStatsScreenTime(context)
+    private val syncState = SyncStateStore(context.applicationContext)
+    val healthSyncScheduler = HealthSyncScheduler(context)
+    val healthSyncEngine = HealthSyncEngine(
+        gateway = healthGateway,
+        health = healthRepository,
+        api = api.healthSyncApi,
+        consents = consentRepository,
+        screenTime = screenTimeSource,
+        state = syncState,
+    )
 
     init {
         // Lo que está en memoria pertenece al usuario con sesión.
@@ -41,6 +58,13 @@ class AppContainer(context: Context) {
             sessionStore.session.map { it?.user?.id }.distinctUntilChanged().collect {
                 circles.clear()
                 patients.clear()
+                syncState.clear()
+            }
+        }
+        // El teléfono del adulto mayor envía sus datos de salud mientras haya sesión; los demás no suben nada.
+        MainScope().launch {
+            sessionStore.session.map { it?.takeIf { s -> s.onboardingCompleted }?.user?.role }.distinctUntilChanged().collect { role ->
+                if (role == Role.ELDER) healthSyncScheduler.schedule() else healthSyncScheduler.cancel()
             }
         }
     }
