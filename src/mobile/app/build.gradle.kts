@@ -39,7 +39,15 @@ android {
     }
 }
 
+// Las notificaciones push necesitan app/google-services.json (consola de Firebase, no se versiona).
+// Sin él la app compila y funciona; solo se desactivan los push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 dependencies {
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

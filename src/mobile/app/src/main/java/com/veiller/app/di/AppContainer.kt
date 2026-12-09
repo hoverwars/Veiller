@@ -5,6 +5,8 @@ import com.veiller.app.core.model.Role
 import com.veiller.app.data.health.HealthConnectGateway
 import com.veiller.app.data.health.HealthConnectRepository
 import com.veiller.app.data.remote.ApiAlertRepository
+import com.veiller.app.data.push.PushAlert
+import com.veiller.app.data.push.PushTokenManager
 import com.veiller.app.data.remote.ApiAuthRepository
 import com.veiller.app.data.remote.ApiCircleRepository
 import com.veiller.app.data.remote.ApiClient
@@ -24,6 +26,7 @@ import com.veiller.app.data.sync.HealthSyncScheduler
 import com.veiller.app.data.sync.SyncStateStore
 import com.veiller.app.data.sync.UsageStatsScreenTime
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -36,7 +39,12 @@ class AppContainer(context: Context) {
     private val patients = ApiPatientRepository(api.patientsApi)
     private val alertsRepo = ApiAlertRepository(api.alertsApi)
 
-    val authRepository: AuthRepository = ApiAuthRepository(api.authApi, sessionStore)
+    val pushTokens = PushTokenManager(context.applicationContext, api.alertsApi)
+
+    /** Alerta tocada en una notificación: la navegación la consume al abrirse. */
+    val pendingAlert = MutableStateFlow<PushAlert?>(null)
+
+    val authRepository: AuthRepository = ApiAuthRepository(api.authApi, sessionStore, beforeLogout = { pushTokens.unregister() })
     val circleRepository: CircleRepository = circles
     val patientRepository: PatientRepository = patients
     val alertRepository: AlertRepository = alertsRepo
@@ -64,6 +72,12 @@ class AppContainer(context: Context) {
                 patients.clear()
                 alertsRepo.clear()
                 syncState.clear()
+            }
+        }
+        // El cuidador con sesión recibe las alertas por push.
+        MainScope().launch {
+            sessionStore.session.map { it?.takeIf { s -> s.onboardingCompleted }?.user?.role }.distinctUntilChanged().collect { role ->
+                if (role == Role.CAREGIVER) pushTokens.register()
             }
         }
         // El teléfono del adulto mayor envía sus datos de salud mientras haya sesión; los demás no suben nada.

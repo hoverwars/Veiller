@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 class ApiAuthRepository(
     private val api: AuthApi,
     private val store: SessionStore,
+    /** Se ejecuta antes de cerrar la sesión (p. ej. dar de baja el token de push). */
+    private val beforeLogout: suspend () -> Unit = {},
 ) : AuthRepository {
 
     override val session: Flow<Session?> = store.session
@@ -33,6 +35,7 @@ class ApiAuthRepository(
     }
 
     override suspend fun logout() {
+        beforeLogout()
         apiCall { api.logout() }
         store.clearSession()
     }

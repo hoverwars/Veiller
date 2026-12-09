@@ -51,6 +51,10 @@ import com.veiller.app.feature.onboarding.watch.WatchConnectScreen
 import com.veiller.app.feature.profile.ComingSoonScreen
 import com.veiller.app.feature.profile.ProfileScreen
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.veiller.app.data.push.PushAlert
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -85,8 +89,18 @@ private fun NavHostController.backOrNull(): (() -> Unit)? =
 private fun NavController.comingSoon(title: String) = navigate(ComingSoonRoute(title))
 
 @Composable
-fun VeillerNavHost(startDestination: Any, session: Flow<Session?>) {
+fun VeillerNavHost(startDestination: Any, session: Flow<Session?>, pendingAlert: MutableStateFlow<PushAlert?>) {
     val nav = rememberNavController()
+
+    // Una notificación tocada abre el detalle de su alerta (solo con sesión iniciada).
+    LaunchedEffect(nav) {
+        combine(pendingAlert, session) { alert, current -> alert.takeIf { current?.onboardingCompleted == true } }
+            .filterNotNull()
+            .collect { alert ->
+                nav.navigate(AlertDetailRoute(alert.circleId, alert.alertId))
+                pendingAlert.value = null
+            }
+    }
 
     // La sesión también puede terminar sin que el usuario lo pida (token revocado).
     LaunchedEffect(nav) {

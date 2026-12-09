@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Lectura de Health Connect (F1). Cada permiso debe estar en data/health/HealthPermissions.kt -->
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
@@ -35,12 +36,22 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Alertas push (FCM, solo datos): la app arma el texto -->
+        <service
+            android:name=".data.push.VeillerMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Justificación de permisos de Health Connect (Android 13 o menos) -->
         <activity
