@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Veiller · Afiche</title>
+<style>
+@page{size:594mm 841mm;margin:0}
+*{box-sizing:border-box;margin:0}
+html,body{width:594mm;height:841mm}
+body{font-family:"Segoe UI",Arial,sans-serif;color:#15242A;background:#F2F5F7;font-size:11.5mm;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hero{background:#124B57;color:#fff;height:212mm;padding:26mm 40mm 0;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-60mm;top:-60mm;width:260mm;height:260mm;border-radius:50%;background:#1D6B72;opacity:.55}
+.logo{display:flex;align-items:center;gap:10mm;font-size:16mm;font-weight:700;letter-spacing:1mm;position:relative;z-index:1}
+.logo svg{width:20mm;height:20mm}
+h1{font-size:36mm;line-height:1.02;margin-top:18mm;font-weight:800;position:relative;z-index:1;max-width:480mm}
+h1 em{font-style:normal;color:#8FD3CF}
+.sub{font-size:13mm;margin-top:10mm;max-width:430mm;color:#E3F0EF;position:relative;z-index:1}
+.wrap{padding:6mm 40mm 0}
+.wrap>*{zoom:.66}
+h2{font-size:14mm;color:#124B57;text-transform:uppercase;letter-spacing:1.2mm;margin:26mm 0 10mm}
+.grid{display:grid;gap:10mm}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}
+.card{background:#fff;border:.6mm solid #E1E7EA;border-radius:6mm;padding:10mm}
+.card b{display:block;font-size:13mm;color:#124B57;margin-bottom:3mm}
+.card p{font-size:10.5mm;color:#5E6D73}
+.pain{margin-top:14mm}
+.pain .card{border-top:2mm solid #C6463D}
+.num{font-size:26mm;font-weight:800;color:#1D6B72;line-height:1}
+.steps .card{border-top:2mm solid #1D6B72}
+.plans{grid-template-columns:1fr 1fr}
+.plan h3{font-size:16mm;margin-bottom:6mm}
+.plan ul{list-style:none;padding:0}.plan li{font-size:11mm;padding:2.4mm 0 2.4mm 11mm;position:relative}
+.plan li:before{content:"✓";position:absolute;left:0;color:#3E7B3A;font-weight:700}
+.plan.pro{background:#124B57;color:#fff;border:none}.plan.pro h3{color:#fff}.plan.pro li:before{color:#8FD3CF}
+.tag{display:inline-block;background:#E3F0EF;color:#1D6B72;border-radius:50mm;padding:1.5mm 6mm;font-size:9mm;font-weight:600;margin:0 3mm 3mm 0}
+.band{background:#E3F0EF;border-radius:6mm;padding:12mm;font-size:12mm;color:#124B57}
+.foot{position:absolute;bottom:0;left:0;right:0;height:46mm;background:#124B57;color:#E3F0EF;padding:0 40mm;display:flex;justify-content:space-between;align-items:center;font-size:10mm}
+.foot strong{color:#fff;font-size:12mm}
+</style></head><body>
+<div class="hero">
+  <div class="logo"><svg viewBox="0 0 24 24" fill="#8FD3CF"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.3 1.1 4 2.3h4C14.7 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.800C19.5 16.400 12 21 12 21z"/></svg>VEILLER</div>
+  <h1>Cuidar a quien quieres, <em>sin llamar cada hora.</em></h1>
+  <p class="sub">La app Android que convierte los datos del smartwatch de un adulto mayor en tranquilidad para toda su familia: te avisa solo cuando algo se sale de lo normal.</p>
+</div>
+<div class="wrap">
+  <div class="grid g3 pain">
+    <div class="card"><b>La preocupación constante</b><p>El cuidador familiar no convive con el adulto mayor y vive con la duda de “¿estará bien?”.</p></div>
+    <div class="card"><b>Una app por cada marca</b><p>Cada fabricante de relojes tiene su propia aplicación: no hay una vista única.</p></div>
+    <div class="card"><b>Datos sin interpretar</b><p>Las cifras existen, pero nadie las vigila ni avisa a tiempo a toda la familia.</p></div>
+  </div>
+
+  <h2>Nuestra propuesta de valor</h2>
+  <div class="grid g2">
+    <div class="card"><b>Alertas, no pantallas</b><p>El sistema detecta valores irregulares (frecuencia cardíaca, oxigenación, presión, sueño, ubicación) y avisa a los cuidadores.</p></div>
+    <div class="card"><b>Un solo lugar</b><p>Las métricas de todos los pacientes a cargo, sin abrir una app distinta por marca de reloj gracias a Health Connect.</p></div>
+    <div class="card"><b>El círculo de cuidado</b><p>Todos los cuidadores reciben las alertas críticas, incluso en el plan gratuito, y se coordinan: “atendida” o “falsa alarma”.</p></div>
+    <div class="card"><b>Privacidad primero</b><p>El adulto mayor decide qué datos comparte: consentimiento por tipo de dato, con roles de titular, administrador y cuidador.</p></div>
+  </div>
+
+  <h2>Cómo funciona</h2>
+  <div class="grid g3 steps">
+    <div class="card"><div class="num">1</div><b>Conectar</b><p>El cuidador instala la app y vincula el smartwatch del adulto mayor vía Health Connect.</p></div>
+    <div class="card"><div class="num">2</div><b>Monitorear</b><p>El teléfono envía los datos de forma periódica; un motor de reglas detecta lo irregular.</p></div>
+    <div class="card"><div class="num">3</div><b>Actuar</b><p>Alerta crítica con un toque para llamar al paciente o a emergencias.</p></div>
+  </div>
+
+  <h2>Modelo de negocio</h2>
+  <div class="grid plans">
+    <div class="card plan"><h3>Plan Gratis</h3><ul><li>Hasta 2 cuidadores</li><li>Alertas críticas</li><li>7 días de histórico</li></ul></div>
+    <div class="card plan pro"><h3>Plan Premium</h3><ul><li>Hasta 8 cuidadores</li><li>Histórico completo</li><li>Reportes exportables en PDF</li></ul></div>
+  </div>
+  <p class="band" style="margin-top:10mm"><strong>Freemium cobrado por círculo de cuidado, no por usuario.</strong> Un cuidador patrocina la suscripción (mensual o anual vía Google Play Billing) y arrastra a los demás sin costo de adquisición. Si cancela, hay un período de gracia para que otro cuidador asuma el plan.</p>
+
+  <h2>A quién servimos</h2>
+  <div class="grid g2">
+    <div class="card"><b>Cuidador familiar · 35–60 años</b><p>Usuario Android, no convive con el adulto mayor pero es responsable de él. Es quien decide, configura y paga.</p></div>
+    <div class="card"><b>Adulto mayor · 60+ años</b><p>Autónomo o semi-autónomo, con smartwatch. Genera los datos y controla su consentimiento.</p></div>
+  </div>
+
+  <h2>Tecnología</h2>
+  <span class="tag">App Android nativa · Kotlin y Jetpack Compose</span><span class="tag">Health Connect</span><span class="tag">API .NET 10 · PostgreSQL</span><span class="tag">Firebase · notificaciones push</span><span class="tag">Motor de reglas de alerta</span><span class="tag">OpenStreetMap</span>
+</div>
+<div class="foot"><div><strong>Veiller</strong> · Proyecto DADM-2026</div><div>Fabio Esteban Murcia Martínez · Juan David Rodríguez Gómez · Adrien Roho</div></div>
+</body></html>
