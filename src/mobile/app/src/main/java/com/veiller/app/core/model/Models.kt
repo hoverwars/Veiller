@@ -149,3 +149,56 @@ data class ElderHome(
 fun initialsOf(name: String): String =
     name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
         .joinToString("") { it.first().uppercase() }
+
+enum class AlertType {
+    HEART_RATE_HIGH,
+    HEART_RATE_LOW,
+    SLEEP_LOW,
+    NO_SYNC,
+    SPO2_LOW,
+    BLOOD_PRESSURE_HIGH,
+    OUT_OF_ZONE,
+    MANUAL,
+}
+
+enum class AlertSeverity { INFO, WARNING, CRITICAL }
+
+enum class AlertStatus { NEW, SEEN, RESOLVED }
+
+enum class AlertResolution { ATTENDED, FALSE_ALARM, AUTO }
+
+data class Alert(
+    val id: String,
+    val circleId: String,
+    val type: AlertType,
+    val status: AlertStatus,
+    val openedAt: Instant,
+    val resolvedAt: Instant?,
+    /** Medida que cruzó el umbral: lpm, %, mmHg (sistólica) o minutos según [type]. */
+    val value: Int?,
+    val severity: AlertSeverity,
+    val resolution: AlertResolution?,
+    val resolvedByName: String?,
+    val patientName: String,
+    val patientPhone: String?,
+    val notified: List<String>,
+) {
+    val isOpen: Boolean get() = status != AlertStatus.RESOLVED
+    val isCriticalOpen: Boolean get() = isOpen && severity == AlertSeverity.CRITICAL
+    val patientFirstName: String get() = patientName.trim().substringBefore(' ')
+}
+
+/** Filtros de la lista de alertas (los de la maqueta B4). */
+enum class AlertFilter(val label: String) {
+    ALL("Todas"),
+    CRITICAL("Críticas"),
+    UNATTENDED("Sin atender"),
+}
+
+/** Regla de alerta de un círculo. [unit] viene del servidor: "bpm", "percent", "mmHg" o "minutes". */
+data class AlertRule(
+    val type: AlertType,
+    val enabled: Boolean,
+    val threshold: Int,
+    val unit: String,
+)

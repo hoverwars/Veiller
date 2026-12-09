@@ -1,5 +1,8 @@
 package com.veiller.app.data.remote
 
+import com.veiller.app.core.model.Alert
+import com.veiller.app.core.model.AlertResolution
+import com.veiller.app.core.model.AlertRule
 import com.veiller.app.core.model.Circle
 import com.veiller.app.core.model.CirclePreview
 import com.veiller.app.core.model.ConsentItem
@@ -8,6 +11,7 @@ import com.veiller.app.core.model.HistoryRange
 import com.veiller.app.core.model.InviteCode
 import com.veiller.app.core.model.PatientHistory
 import com.veiller.app.core.model.PatientSummary
+import com.veiller.app.data.repository.AlertRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.ConsentRepository
 import com.veiller.app.data.repository.ElderRepository
@@ -123,4 +127,35 @@ class ApiConsentRepository(private val api: ConsentsApi) : ConsentRepository {
 
 class ApiElderRepository(private val api: ElderApi) : ElderRepository {
     override suspend fun getHome(): Result<ElderHome> = apiCall { api.home().toModel() }
+}
+
+class ApiAlertRepository(private val api: AlertsApi) : AlertRepository {
+    private val alerts = MutableStateFlow<List<Alert>?>(null)
+
+    fun clear() {
+        alerts.value = null
+    }
+
+    override fun observeAlerts(): Flow<List<Alert>?> = alerts
+
+    override suspend fun refreshAlerts(): Result<Unit> =
+        apiCall { alerts.value = api.alerts().mapNotNull { it.toModel() } }
+
+    override suspend fun getAlert(circleId: String, alertId: String): Result<Alert> =
+        apiCall { api.alert(circleId, alertId).toModel() ?: throw IllegalArgumentException("Tipo de alerta desconocido") }
+
+    override suspend fun markSeen(circleId: String, alertId: String): Result<Unit> =
+        apiCall { api.markSeen(circleId, alertId) }
+
+    override suspend fun resolve(circleId: String, alertId: String, resolution: AlertResolution): Result<Unit> =
+        apiCall { api.resolve(circleId, alertId, ResolveBody(resolution.toWire())) }
+
+    override suspend fun getRules(circleId: String): Result<List<AlertRule>> =
+        apiCall { api.rules(circleId).rules.mapNotNull { it.toModel() } }
+
+    override suspend fun saveRules(circleId: String, rules: List<AlertRule>): Result<List<AlertRule>> =
+        apiCall {
+            api.saveRules(circleId, SaveRulesBody(rules.map { SaveRuleItem(it.type.wire, it.enabled, it.threshold) }))
+                .rules.mapNotNull { it.toModel() }
+        }
 }

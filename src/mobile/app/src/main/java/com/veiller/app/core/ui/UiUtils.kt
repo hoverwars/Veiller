@@ -35,6 +35,13 @@ object Format {
     private val ClockFormat = DateTimeFormatter.ofPattern("HH:mm", AppLocale)
     private val DayFormat = DateTimeFormatter.ofPattern("dd/MM", AppLocale)
 
+    /** "9:32 a. m." */
+    fun alertTime(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+        val local = instant.atZone(zone)
+        val hour = if (local.hour % 12 == 0) 12 else local.hour % 12
+        return "$hour:${local.minute.toString().padStart(2, '0')} ${if (local.hour < 12) "a. m." else "p. m."}"
+    }
+
     /** 310 -> "5 h 10" */
     fun sleep(minutes: Int?): String =
         minutes?.let { "${it / 60} h ${(it % 60).toString().padStart(2, '0')}" } ?: "—"

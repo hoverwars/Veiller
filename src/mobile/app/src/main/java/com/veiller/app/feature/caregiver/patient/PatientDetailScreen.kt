@@ -1,5 +1,6 @@
 package com.veiller.app.feature.caregiver.patient
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -35,45 +36,72 @@ import com.veiller.app.core.designsystem.component.StatusChip
 import com.veiller.app.core.designsystem.component.VeillerScreen
 import com.veiller.app.core.designsystem.theme.VeillerColors
 import com.veiller.app.core.designsystem.theme.VeillerTheme
+import com.veiller.app.core.model.Alert
+import com.veiller.app.core.model.AlertSeverity
 import com.veiller.app.core.model.PatientSummary
 import com.veiller.app.core.model.PlanTier
 import com.veiller.app.core.ui.Format
 import com.veiller.app.core.ui.veillerViewModel
+import com.veiller.app.data.repository.AlertRepository
 import com.veiller.app.data.repository.PatientRepository
+import com.veiller.app.feature.caregiver.MetricState
+import com.veiller.app.feature.caregiver.PatientStatus
+import com.veiller.app.feature.caregiver.alerts.AlertText
 import com.veiller.app.navigation.PatientDetailRoute
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class PatientDetailViewModel(handle: SavedStateHandle, private val patients: PatientRepository) : ViewModel() {
+class PatientDetailViewModel(
+    handle: SavedStateHandle,
+    private val patients: PatientRepository,
+    private val alerts: AlertRepository,
+) : ViewModel() {
     val circleId = handle.toRoute<PatientDetailRoute>().circleId
     private val _patient = MutableStateFlow<PatientSummary?>(null)
     val patient: StateFlow<PatientSummary?> = _patient
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    /** Alertas del círculo de este paciente. */
+    val circleAlerts: StateFlow<List<Alert>> =
+        alerts.observeAlerts().map { list -> list.orEmpty().filter { it.circleId == circleId } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun refresh() = viewModelScope.launch {
         _error.value = null
         patients.getPatient(circleId)
             .onSuccess { _patient.value = it }
             .onFailure { _error.value = it.message }
+        alerts.refreshAlerts()
     }
 }
 
-/** B2 · Detalle del paciente (sin estados, análisis del día ni ubicación). */
+/** B2 · Detalle del paciente: estados, alerta activa y métricas. */
 @Composable
-fun PatientDetailScreen(onBack: () -> Unit, onOpenHistory: (String) -> Unit, onOpenCircle: (String) -> Unit) {
-    val viewModel = veillerViewModel { c, handle -> PatientDetailViewModel(handle, c.patientRepository) }
+fun PatientDetailScreen(
+    onBack: () -> Unit,
+    onOpenHistory: (String) -> Unit,
+    onOpenCircle: (String) -> Unit,
+    onOpenAlert: (circleId: String, alertId: String) -> Unit,
+) {
+    val viewModel = veillerViewModel { c, handle -> PatientDetailViewModel(handle, c.patientRepository, c.alertRepository) }
     val patient by viewModel.patient.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val alerts by viewModel.circleAlerts.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose { }
     }
     PatientDetailContent(
         patient = patient,
+        alerts = alerts,
         error = error,
         onBack = onBack,
+        onOpenAlert = { alert -> onOpenAlert(alert.circleId, alert.id) },
         onOpenHistory = { onOpenHistory(viewModel.circleId) },
         onOpenCircle = { onOpenCircle(viewModel.circleId) },
     )
@@ -86,6 +114,8 @@ fun PatientDetailContent(
     onOpenHistory: () -> Unit,
     onOpenCircle: () -> Unit,
     error: String? = null,
+    alerts: List<Alert> = emptyList(),
+    onOpenAlert: (Alert) -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     VeillerScreen(
@@ -111,6 +141,14 @@ fun PatientDetailContent(
             return@VeillerScreen
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PatientStatus.activeAlert(patient.circleId, alerts)?.let { active ->
+                Box(Modifier.clickable { onOpenAlert(active) }) {
+                    StatusChip(
+                        "Alerta activa · ${AlertText.title(active.type)}",
+                        tone = if (active.severity == AlertSeverity.CRITICAL) ChipTone.Danger else ChipTone.Warning,
+                    )
+                }
+            }
             StatusChip(
                 patient.lastSyncMinutesAgo?.let { "Sincronizado hace ${Format.ago(it)}" } ?: "Sin sincronizar",
                 tone = ChipTone.Neutral,
@@ -119,15 +157,22 @@ fun PatientDetailContent(
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard("Frec. cardíaca", patient.heartRateBpm?.toString() ?: "—", Modifier.weight(1f), unit = patient.heartRateBpm?.let { "lpm" })
-            MetricCard("Sueño", Format.sleepClock(patient.sleepMinutes), Modifier.weight(1f), unit = patient.sleepMinutes?.let { "h" })
+            MetricCard("Frec. cardíaca", patient.heartRateBpm?.toString() ?: "—", Modifier.weight(1f), unit = patient.heartRateBpm?.let { "lpm" }, state = PatientStatus.heartRate(patient, alerts).chip())
+            MetricCard("Sueño", Format.sleepClock(patient.sleepMinutes), Modifier.weight(1f), unit = patient.sleepMinutes?.let { "h" }, state = PatientStatus.sleep(patient, alerts).chip())
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard("SpO₂", patient.spo2Percent?.toString() ?: "—", Modifier.weight(1f), unit = patient.spo2Percent?.let { "%" })
-            MetricCard("Presión", patient.bloodPressure ?: "—", Modifier.weight(1f))
+            MetricCard("SpO₂", patient.spo2Percent?.toString() ?: "—", Modifier.weight(1f), unit = patient.spo2Percent?.let { "%" }, state = PatientStatus.spo2(patient, alerts).chip())
+            MetricCard("Presión", patient.bloodPressure ?: "—", Modifier.weight(1f), state = PatientStatus.bloodPressure(patient, alerts).chip())
         }
     }
+}
+
+private fun MetricState.chip(): Pair<String, ChipTone> = label to when (this) {
+    MetricState.ALERT -> ChipTone.Danger
+    MetricState.REVIEW -> ChipTone.Warning
+    MetricState.NORMAL -> ChipTone.Success
+    MetricState.NO_DATA -> ChipTone.Info
 }
 
 @Preview(showBackground = true)

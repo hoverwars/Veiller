@@ -4,12 +4,14 @@ import android.content.Context
 import com.veiller.app.core.model.Role
 import com.veiller.app.data.health.HealthConnectGateway
 import com.veiller.app.data.health.HealthConnectRepository
+import com.veiller.app.data.remote.ApiAlertRepository
 import com.veiller.app.data.remote.ApiAuthRepository
 import com.veiller.app.data.remote.ApiCircleRepository
 import com.veiller.app.data.remote.ApiClient
 import com.veiller.app.data.remote.ApiConsentRepository
 import com.veiller.app.data.remote.ApiElderRepository
 import com.veiller.app.data.remote.ApiPatientRepository
+import com.veiller.app.data.repository.AlertRepository
 import com.veiller.app.data.repository.AuthRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.ConsentRepository
@@ -32,10 +34,12 @@ class AppContainer(context: Context) {
     private val api = ApiClient(sessionStore)
     private val circles = ApiCircleRepository(api.circlesApi)
     private val patients = ApiPatientRepository(api.patientsApi)
+    private val alertsRepo = ApiAlertRepository(api.alertsApi)
 
     val authRepository: AuthRepository = ApiAuthRepository(api.authApi, sessionStore)
     val circleRepository: CircleRepository = circles
     val patientRepository: PatientRepository = patients
+    val alertRepository: AlertRepository = alertsRepo
     val consentRepository: ConsentRepository = ApiConsentRepository(api.consentsApi)
     val elderRepository: ElderRepository = ApiElderRepository(api.elderApi)
     private val healthGateway = HealthConnectGateway(context)
@@ -58,6 +62,7 @@ class AppContainer(context: Context) {
             sessionStore.session.map { it?.user?.id }.distinctUntilChanged().collect {
                 circles.clear()
                 patients.clear()
+                alertsRepo.clear()
                 syncState.clear()
             }
         }

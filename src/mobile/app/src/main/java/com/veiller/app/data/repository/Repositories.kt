@@ -1,5 +1,8 @@
 package com.veiller.app.data.repository
 
+import com.veiller.app.core.model.Alert
+import com.veiller.app.core.model.AlertResolution
+import com.veiller.app.core.model.AlertRule
 import com.veiller.app.core.model.Circle
 import com.veiller.app.core.model.CirclePreview
 import com.veiller.app.core.model.ConsentItem
@@ -78,6 +81,17 @@ interface HealthRepository {
     suspend fun missingPermissions(types: Collection<HealthDataType>): Set<HealthDataType>
 
     suspend fun readToday(): HealthSnapshot
+}
+
+interface AlertRepository {
+    /** Alertas de todos los círculos que sigue el cuidador, las más recientes primero; null hasta la primera carga. */
+    fun observeAlerts(): Flow<List<Alert>?>
+    suspend fun refreshAlerts(): Result<Unit>
+    suspend fun getAlert(circleId: String, alertId: String): Result<Alert>
+    suspend fun markSeen(circleId: String, alertId: String): Result<Unit>
+    suspend fun resolve(circleId: String, alertId: String, resolution: AlertResolution): Result<Unit>
+    suspend fun getRules(circleId: String): Result<List<AlertRule>>
+    suspend fun saveRules(circleId: String, rules: List<AlertRule>): Result<List<AlertRule>>
 }
 
 class AppError(message: String) : Exception(message)

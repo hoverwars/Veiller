@@ -37,6 +37,7 @@ class ApiClient(store: SessionStore) {
     val patientsApi: PatientsApi = authed.create(PatientsApi::class.java)
     val consentsApi: ConsentsApi = authed.create(ConsentsApi::class.java)
     val elderApi: ElderApi = authed.create(ElderApi::class.java)
+    val alertsApi: AlertsApi = authed.create(AlertsApi::class.java)
     val healthSyncApi: com.veiller.app.data.sync.HealthSyncApi = authed.create(com.veiller.app.data.sync.HealthSyncApi::class.java)
 
     private fun retrofit(client: OkHttpClient) = Retrofit.Builder()

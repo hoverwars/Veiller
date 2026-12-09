@@ -1,5 +1,11 @@
 package com.veiller.app.data.remote
 
+import com.veiller.app.core.model.Alert
+import com.veiller.app.core.model.AlertResolution
+import com.veiller.app.core.model.AlertRule
+import com.veiller.app.core.model.AlertSeverity
+import com.veiller.app.core.model.AlertStatus
+import com.veiller.app.core.model.AlertType
 import com.veiller.app.core.model.Circle
 import com.veiller.app.core.model.CircleMember
 import com.veiller.app.core.model.CirclePreview
@@ -89,3 +95,41 @@ fun ElderHomeDto.toModel() = ElderHome(
     WatchStatus(watch.connected, watch.batteryPercent),
     caregivers.map { it.toModel() },
 )
+
+// ---- Alertas ----
+
+private fun String.pascalToSnake() = replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").uppercase()
+
+val AlertType.wire: String
+    get() = name.split('_').joinToString("") { it.lowercase().replaceFirstChar(Char::uppercase) }
+
+
+fun alertTypeOf(wire: String): AlertType? = AlertType.entries.firstOrNull { it.wire.equals(wire, ignoreCase = true) }
+
+fun AlertDto.toModel(): Alert? {
+    // Un tipo que esta versión de la app no conoce se ignora en vez de mostrarse mal.
+    val alertType = alertTypeOf(type) ?: return null
+    return Alert(
+        id = id,
+        circleId = circleId,
+        type = alertType,
+        status = AlertStatus.entries.firstOrNull { it.name.equals(status, ignoreCase = true) } ?: AlertStatus.NEW,
+        openedAt = OffsetDateTime.parse(openedAt).toInstant(),
+        resolvedAt = resolvedAt?.let { OffsetDateTime.parse(it).toInstant() },
+        value = value,
+        severity = AlertSeverity.entries.firstOrNull { it.name.equals(severity, ignoreCase = true) } ?: AlertSeverity.INFO,
+        resolution = resolution?.let { wireValue -> AlertResolution.entries.firstOrNull { it.name.pascalToSnake() == wireValue.pascalToSnake() } },
+        resolvedByName = resolvedByName,
+        patientName = patientName,
+        patientPhone = patientPhone,
+        notified = notified,
+    )
+}
+
+fun AlertResolution.toWire(): String = when (this) {
+    AlertResolution.ATTENDED -> "attended"
+    AlertResolution.FALSE_ALARM -> "falseAlarm"
+    AlertResolution.AUTO -> "attended"
+}
+
+fun AlertRuleDto.toModel(): AlertRule? = alertTypeOf(type)?.let { AlertRule(it, enabled, threshold, unit) }

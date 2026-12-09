@@ -33,6 +33,8 @@ import com.veiller.app.core.model.Role
 import com.veiller.app.core.model.Session
 import com.veiller.app.feature.auth.LoginScreen
 import com.veiller.app.feature.auth.RegisterScreen
+import com.veiller.app.feature.caregiver.alerts.AlertDetailScreen
+import com.veiller.app.feature.caregiver.alerts.AlertsScreen
 import com.veiller.app.feature.caregiver.history.HistoryScreen
 import com.veiller.app.feature.caregiver.home.CaregiverHomeScreen
 import com.veiller.app.feature.caregiver.patient.PatientDetailScreen
@@ -153,6 +155,7 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>) {
                     onOpenPatient = { nav.navigate(PatientDetailRoute(it)) },
                     onJoinCircle = { nav.navigate(JoinCircleRoute(fromOnboarding = false)) },
                     onOpenAlerts = { nav.openTab(CaregiverTab.Alerts) },
+                    onOpenAlert = { circleId, alertId -> nav.navigate(AlertDetailRoute(circleId, alertId)) },
                 )
             }
             composable<PatientDetailRoute> {
@@ -160,12 +163,16 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>) {
                     onBack = { nav.popBackStack() },
                     onOpenHistory = { nav.navigate(HistoryRoute(it)) },
                     onOpenCircle = { nav.navigate(CircleDetailRoute(it)) },
+                    onOpenAlert = { circleId, alertId -> nav.navigate(AlertDetailRoute(circleId, alertId)) },
                 )
             }
             composable<HistoryRoute> {
                 HistoryScreen(onBack = { nav.popBackStack() }, onOpenPremium = { nav.comingSoon("Veiller Premium") })
             }
-            composable<AlertsRoute> { ComingSoonScreen("Alertas", onBack = null) }
+            composable<AlertsRoute> {
+                AlertsScreen(onOpenAlert = { circleId, alertId -> nav.navigate(AlertDetailRoute(circleId, alertId)) })
+            }
+            composable<AlertDetailRoute> { AlertDetailScreen(onBack = { nav.popBackStack() }) }
             composable<CirclesRoute> { CirclesScreen(onOpenCircle = { nav.navigate(CircleDetailRoute(it)) }) }
             composable<CircleDetailRoute> {
                 CircleScreen(
@@ -194,7 +201,7 @@ fun VeillerNavHost(startDestination: Any, session: Flow<Session?>) {
 
 enum class CaregiverTab(val label: String, val icon: ImageVector, val route: Any, val destinations: List<KClass<*>>) {
     Home("Inicio", Icons.Outlined.Home, CaregiverHomeRoute, listOf(CaregiverHomeRoute::class, PatientDetailRoute::class)),
-    Alerts("Alertas", Icons.Outlined.Notifications, AlertsRoute, listOf(AlertsRoute::class)),
+    Alerts("Alertas", Icons.Outlined.Notifications, AlertsRoute, listOf(AlertsRoute::class, AlertDetailRoute::class)),
     Circle("Círculo", VeillerIcons.Circle, CirclesRoute, listOf(CirclesRoute::class, CircleDetailRoute::class)),
     Profile("Perfil", Icons.Outlined.Person, ProfileRoute, listOf(ProfileRoute::class));
 

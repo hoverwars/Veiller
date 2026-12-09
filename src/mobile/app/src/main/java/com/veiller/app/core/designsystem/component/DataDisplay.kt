@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.veiller.app.core.designsystem.theme.VeillerColors
 
 /**
- * Tarjeta de métrica del detalle de paciente (B2), sin indicadores de estado.
+ * Tarjeta de métrica del detalle de paciente (B2), con su estado opcional.
  * [footer] va bajo el valor (p. ej. hora de la medición o un aviso).
  */
 @Composable
@@ -36,6 +36,8 @@ fun MetricCard(
     value: String,
     modifier: Modifier = Modifier,
     unit: String? = null,
+    /** Estado de la métrica ("Normal", "Alerta"...) con su tono; null no muestra nada. */
+    state: Pair<String, ChipTone>? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     VeillerCard(modifier = modifier) {
@@ -52,6 +54,10 @@ fun MetricCard(
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
             }
+        }
+        if (state != null) {
+            Spacer(Modifier.height(6.dp))
+            StatusChip(state.first, tone = state.second)
         }
         footer?.invoke(this)
     }
