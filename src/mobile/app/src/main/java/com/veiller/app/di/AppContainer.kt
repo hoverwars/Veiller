@@ -1,6 +1,8 @@
 package com.veiller.app.di
 
 import android.content.Context
+import com.veiller.app.data.health.HealthConnectGateway
+import com.veiller.app.data.health.HealthConnectRepository
 import com.veiller.app.data.remote.ApiAuthRepository
 import com.veiller.app.data.remote.ApiCircleRepository
 import com.veiller.app.data.remote.ApiClient
@@ -11,6 +13,7 @@ import com.veiller.app.data.repository.AuthRepository
 import com.veiller.app.data.repository.CircleRepository
 import com.veiller.app.data.repository.ConsentRepository
 import com.veiller.app.data.repository.ElderRepository
+import com.veiller.app.data.repository.HealthRepository
 import com.veiller.app.data.repository.PatientRepository
 import com.veiller.app.data.session.SessionStore
 import kotlinx.coroutines.MainScope
@@ -30,6 +33,7 @@ class AppContainer(context: Context) {
     val patientRepository: PatientRepository = patients
     val consentRepository: ConsentRepository = ApiConsentRepository(api.consentsApi)
     val elderRepository: ElderRepository = ApiElderRepository(api.elderApi)
+    val healthRepository: HealthRepository = HealthConnectRepository(HealthConnectGateway(context))
 
     init {
         // Lo que está en memoria pertenece al usuario con sesión.

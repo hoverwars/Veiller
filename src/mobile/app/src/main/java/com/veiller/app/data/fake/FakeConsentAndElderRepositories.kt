@@ -2,8 +2,8 @@ package com.veiller.app.data.fake
 
 import com.veiller.app.core.model.ConsentItem
 import com.veiller.app.core.model.ElderHome
-import com.veiller.app.core.model.HealthDataType
 import com.veiller.app.core.model.WatchStatus
+import com.veiller.app.core.model.HealthDataType
 import com.veiller.app.data.repository.ConsentRepository
 import com.veiller.app.data.repository.ElderRepository
 import kotlinx.coroutines.delay

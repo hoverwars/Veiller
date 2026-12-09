@@ -118,6 +118,10 @@ enum class HealthDataType(val label: String, val required: Boolean) {
     HEART_RATE("Ritmo cardíaco", true),
     LOCATION("Ubicación", true),
     SLEEP("Sueño", true),
+    STEPS("Pasos", true),
+
+    /** Solo indica si el reloj sigue enviando datos (señal de vida); no se muestra ni se sube. */
+    ACTIVE_CALORIES("Calorías activas", true),
     SCREEN_TIME("Tiempo en pantalla", true),
     BLOOD_PRESSURE("Presión arterial", false),
     SPO2("Oxigenación (SpO₂)", false),
@@ -134,6 +138,7 @@ data class WatchStatus(
     val batteryPercent: Int?,
 )
 
+/** Datos del círculo para el home del adulto mayor; las lecturas locales vienen de HealthRepository. */
 data class ElderHome(
     /** Minutes since the last upload; null when nothing was ever sent. */
     val lastSendMinutesAgo: Int?,

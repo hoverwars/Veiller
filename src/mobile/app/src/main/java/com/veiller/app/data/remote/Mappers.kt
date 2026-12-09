@@ -36,6 +36,9 @@ val HealthDataType.wire: String
         HealthDataType.BLOOD_PRESSURE -> "BloodPressure"
         HealthDataType.SPO2 -> "Spo2"
         HealthDataType.ECG -> "Ecg"
+        // Solo existen en el teléfono (permisos de Health Connect): el backend no los tiene como consentimiento.
+        HealthDataType.STEPS -> "Steps"
+        HealthDataType.ACTIVE_CALORIES -> "ActiveCalories"
     }
 
 /** Los tipos que esta versión de la app no conoce se ignoran. */
